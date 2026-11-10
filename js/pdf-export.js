@@ -264,7 +264,7 @@
             sku: bodyCell(item.sku || ""),
             item: bodyCell(item.item),
             qty: bodyCell(item.qty),
-            unit: bodyCell(item.unit),
+            unit: bodyCell(window.BOQUtils.normalizeUnit(item.unit)),
             unitSelling: currencyBodyCell(
               calculation.unitSelling,
               data.document.currency,

@@ -594,7 +594,7 @@
             sku: item.sku || "",
             item: item.item,
             qty: calculation.quantity,
-            unit: item.unit,
+            unit: window.BOQUtils.normalizeUnit(item.unit),
             unitSelling: calculation.unitSelling,
             totalSelling: calculation.totalSelling,
           };
@@ -910,7 +910,7 @@
         item.item,
         item.category || "Uncategorized",
         calculation.quantity,
-        item.unit,
+        window.BOQUtils.normalizeUnit(item.unit),
         calculation.unitCogs,
         calculation.margin / 100,
         { formula: unitSellingFormula, result: calculation.unitSelling },
@@ -952,7 +952,7 @@
         { value: item.sku, width: 18 },
         { value: item.item, width: 34 },
         { value: item.category || "Uncategorized", width: 20 },
-        { value: item.unit, width: 11 },
+        { value: window.BOQUtils.normalizeUnit(item.unit), width: 11 },
       ]);
     });
 
@@ -1264,7 +1264,7 @@
           item.item || "",
           "",
           Number(item.qty || 0),
-          item.unit || "",
+          window.BOQUtils.normalizeUnit(item.unit),
           item.notes || "",
         ];
         values.forEach((value, index) => {
@@ -1282,7 +1282,7 @@
         sheet.getRow(rowNumber).height = wrappedRowHeight([
           { value: item.sku, width: 20 },
           { value: item.item, width: 52 },
-          { value: item.unit, width: 12 },
+          { value: window.BOQUtils.normalizeUnit(item.unit), width: 12 },
           { value: item.notes, width: 34 },
         ]);
       });

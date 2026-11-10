@@ -316,6 +316,19 @@
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
+  function normalizeUnit(value) {
+    return String(value ?? "").trim().toLowerCase();
+  }
+
+  function collectUnitOptions(defaults, suggestions, currentValue = "") {
+    const removed = new Set(["each", "meter", "hour", "day", "month"]);
+    return collectUniqueTextValues(
+      defaults.map(normalizeUnit),
+      suggestions.map(normalizeUnit).filter((unit) => !removed.has(unit)),
+      normalizeUnit(currentValue),
+    );
+  }
+
   function collectUniqueTextValues(...groups) {
     const seen = new Set();
     const values = [];
@@ -449,6 +462,8 @@
     visibleRevisionLabel,
     greetingForHour,
     boqAttentionType,
+    normalizeUnit,
+    collectUnitOptions,
     collectUniqueTextValues,
     matchesSearchQuery,
     calculateFloatingMenuPlacement,

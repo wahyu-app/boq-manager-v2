@@ -444,7 +444,7 @@
       sku: item.sku || "",
       item: item.item || "",
       qty: item.qty,
-      unit: item.unit || "",
+      unit: window.BOQUtils.normalizeUnit(item.unit),
     };
     return columns.map((column, columnIndex) => {
       const width = columnWidths[columnIndex];

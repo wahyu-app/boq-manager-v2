@@ -70,7 +70,11 @@
       id: record.id,
       type: "products",
       primary: record.name || "Untitled product",
-      secondary: [record.sku, record.category, record.unit].filter(Boolean)
+      secondary: [
+        record.sku,
+        record.category,
+        root.BOQUtils.normalizeUnit(record.unit),
+      ].filter(Boolean)
         .join(" · ") || "No catalog details",
       meta: record.status || "Active",
       href: `products.html?product=${encodeURIComponent(record.id)}`,

@@ -19,6 +19,8 @@
     formatNumberInputElementLive,
     escapeHtml,
     visibleRevisionLabel,
+    normalizeUnit,
+    collectUnitOptions,
     collectUniqueTextValues,
     formatDate,
     formatDateTime,
@@ -84,7 +86,7 @@
       item: product.name || "",
       description: "",
       qty: 1,
-      unit: product.unit || "Each",
+      unit: normalizeUnit(product.unit) || "unit",
       unitCogs: Number(product.defaultCogs || 0),
       margin: Number(product.defaultMargin || 0),
       sellingOverride: productPricing.isManualSelling
@@ -99,7 +101,7 @@
       sku: product.sku || "",
       item: product.name || "",
       qty: 1,
-      unit: product.unit || "Each",
+      unit: normalizeUnit(product.unit) || "unit",
       notes: "",
     };
   }
@@ -151,7 +153,7 @@
       item: item.item || item.name || "",
       description: item.description || "",
       qty: Number(item.qty || 0),
-      unit: item.unit || "Each",
+      unit: normalizeUnit(item.unit) || "unit",
       unitCogs: Number(item.unitCogs ?? item.price ?? 0),
       margin: Math.max(0, Math.min(Number(item.margin || 0), 99.99)),
       sellingOverride: item.sellingOverride === "" ||
@@ -203,7 +205,7 @@
       sku: String(item.sku || ""),
       item: String(item.item || item.name || ""),
       qty: Math.max(0, Number(item.qty || 0)),
-      unit: String(item.unit || "Each"),
+      unit: normalizeUnit(item.unit) || "unit",
       notes: String(item.notes || ""),
     };
   }
@@ -731,7 +733,7 @@
       item: String(item.item || "").trim(),
       category: item.category || "Uncategorized",
       qty: Number(item.qty || 0),
-      unit: item.unit || "",
+      unit: normalizeUnit(item.unit),
       unitCogs: Number(item.unitCogs || 0),
       margin: Number(item.margin || 0),
       sellingOverride: item.sellingOverride === null ||
@@ -796,30 +798,24 @@
 
   function unitOptions(value) {
     const defaults = [
-      "Each",
-      "Lot",
-      "Meter",
-      "Hour",
-      "Day",
-      "Month",
-      "Unit",
-      "Set",
-      "M2",
-      "M3",
-      "Kg",
+      "unit",
+      "lot",
+      "set",
+      "m2",
+      "m3",
+      "kg",
     ];
     const catalogUnits = store.list("products").map((product) => product.unit)
       .filter(Boolean).sort((a, b) => String(a).localeCompare(String(b)));
     const itemUnits = items.map((item) => item.unit).filter(Boolean);
-    const options = collectUniqueTextValues(
+    const options = collectUnitOptions(
       defaults,
-      catalogUnits,
-      itemUnits,
+      [...catalogUnits, ...itemUnits],
       value,
     );
-    const selected = String(value || "").trim().toLowerCase();
+    const selected = normalizeUnit(value);
     return options.map((unit) =>
-      `<option${unit.toLowerCase() === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`
+      `<option${unit === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`
     ).join("");
   }
 
@@ -982,7 +978,7 @@
     if (!canEditSupportingMaterials()) return null;
     const material = normalizeSupportingMaterial({
       qty: 1,
-      unit: "Each",
+      unit: "unit",
       ...source,
       id: itemId(),
     });
@@ -1301,6 +1297,7 @@
       wonAt: currentRecord?.wonAt || "",
       items: items.map(({ id, ...item }) => ({
         ...item,
+        unit: normalizeUnit(item.unit),
         sellingOverride: !isIssuedLocked() && Number(item.unitCogs || 0) > 0
           ? null
           : item.sellingOverride,
@@ -1331,7 +1328,7 @@
     if (!canEditItems()) return null;
     const item = normalizeItem({
       qty: 1,
-      unit: "Each",
+      unit: "unit",
       margin: Number(settings.defaultMargin || 0),
       category: "Uncategorized",
       ...source,
@@ -1566,9 +1563,9 @@
         const selling = calculations.calculateProductPricing(product)
           .unitSelling;
         const catalogValue = supportingTarget
-          ? `<strong>${escapeHtml(product.unit || "No unit")}</strong><span>Catalog unit · no pricing</span>`
+          ? `<strong>${escapeHtml(normalizeUnit(product.unit) || "No unit")}</strong><span>Catalog unit · no pricing</span>`
           : `<strong>${formatCurrencyMarkup(selling, currentCurrency())}</strong><span>Selling price · ${formatPercent(product.defaultMargin || 0)} default margin</span>`;
-        return `<div class="catalog-row"><div><button class="link catalog-product-name" type="button" data-show-product-usage="${escapeHtml(product.id)}">${escapeHtml(product.name)}</button><span>${product.sku ? `${escapeHtml(product.sku)} · ` : ""}${escapeHtml(product.category || product.unit || "Catalog item")}</span></div><div class="align-right">${catalogValue}</div><button class="button button-secondary button-sm" type="button" data-add-product="${escapeHtml(product.id)}">Add</button></div>`;
+        return `<div class="catalog-row"><div><button class="link catalog-product-name" type="button" data-show-product-usage="${escapeHtml(product.id)}">${escapeHtml(product.name)}</button><span>${product.sku ? `${escapeHtml(product.sku)} · ` : ""}${escapeHtml(product.category || normalizeUnit(product.unit) || "Catalog item")}</span></div><div class="align-right">${catalogValue}</div><button class="button button-secondary button-sm" type="button" data-add-product="${escapeHtml(product.id)}">Add</button></div>`;
       }).join("")
       : '<div class="empty-state catalog-empty"><div class="empty-state-content"><h3>No Products Found</h3><p>Try searching by product name, part number, or category.</p></div></div>';
     const catalogEditable = catalogTarget === "supporting"
@@ -1687,7 +1684,7 @@
             : ""
         }<td class="pdf-column-item">${escapeHtml(item.item)}</td><td class="align-right pdf-column-qty">${
           escapeHtml(item.qty)
-        }</td><td class="pdf-column-unit">${escapeHtml(item.unit)}</td>${
+        }</td><td class="pdf-column-unit">${escapeHtml(normalizeUnit(item.unit))}</td>${
           showUnitPricing
             ? `<td class="align-right pdf-column-unit-price">${
               formatCurrencyMarkup(
@@ -1794,7 +1791,7 @@
         sku: item.sku || existing?.sku || "",
         name: item.item,
         category: item.category,
-        unit: item.unit,
+        unit: normalizeUnit(item.unit),
         defaultCogs: item.unitCogs,
         defaultMargin: item.margin,
         defaultSellingPrice: Number(item.unitCogs || 0) > 0
@@ -1817,7 +1814,7 @@
             sku: material.sku,
             name: material.item,
             category: "Supporting Materials",
-            unit: material.unit,
+            unit: normalizeUnit(material.unit),
             defaultCogs: 0,
             defaultMargin: 0,
             defaultSellingPrice: 0,
@@ -1826,7 +1823,7 @@
           return;
         }
         const sku = existing.sku || material.sku;
-        const unit = existing.unit || material.unit;
+        const unit = normalizeUnit(existing.unit || material.unit);
         if (sku === existing.sku && unit === existing.unit) return;
         store.save("products", {
           ...existing,

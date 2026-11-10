@@ -24,6 +24,8 @@
     formatNumberInput,
     formatNumberInputElementLive,
     parseNumberInput,
+    normalizeUnit,
+    collectUnitOptions,
     collectUniqueTextValues,
     visibleRevisionLabel,
     boqAttentionType,
@@ -196,7 +198,7 @@
       }</td><td><button class="link cell-primary product-name-link" type="button" data-record-action="usage" data-record-id="${record.id}">${
         escapeHtml(record.name || "Untitled product")
       }</button></td><td>${escapeHtml(record.category || "—")}</td><td>${
-        escapeHtml(record.unit || "Each")
+        escapeHtml(normalizeUnit(record.unit) || "unit")
       }</td><td class="align-right currency">${
         formatCurrencyMarkup(record.defaultCogs || 0, defaultCurrency)
       }</td><td class="align-right number">${
@@ -220,7 +222,7 @@
         }</div><dl class="record-card-grid"><div><dt>Category</dt><dd>${
           escapeHtml(record.category || "—")
         }</dd></div><div><dt>Unit</dt><dd>${
-          escapeHtml(record.unit || "Each")
+          escapeHtml(normalizeUnit(record.unit) || "unit")
         }</dd></div><div><dt>COGS</dt><dd>${
           formatCurrencyMarkup(record.defaultCogs || 0, defaultCurrency)
         }</dd></div><div><dt>Selling</dt><dd>${
@@ -340,13 +342,22 @@
     if (collection !== "products") return;
     const optionSets = {
       category: ["Network", "Cabling", "Power", "Services", "Other"],
-      unit: ["Each", "Lot", "Meter", "Hour", "Day", "Month"],
+      unit: ["unit", "lot"],
     };
     Object.entries(optionSets).forEach(([field, defaults]) => {
       const control = form.elements.namedItem(field);
       if (!(control instanceof HTMLSelectElement)) return;
-      const selected = String(record?.[field] || control.value || defaults[0]);
-      const values = productOptionValues(field, defaults, selected);
+      const selected = field === "unit"
+        ? normalizeUnit(record?.unit) || defaults[0]
+        : String(record?.[field] || control.value || defaults[0]);
+      const values = field === "unit"
+        ? collectUnitOptions(
+          defaults,
+          list("products").map((product) => product.unit).filter(Boolean)
+            .sort((a, b) => String(a).localeCompare(String(b))),
+          selected,
+        )
+        : productOptionValues(field, defaults, selected);
       control.innerHTML = values.map((value) =>
         `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`
       ).join("");
@@ -385,6 +396,9 @@
     Object.entries(record).forEach(([key, value]) => {
       const control = form.elements.namedItem(key);
       if (!control) return;
+      if (collection === "products" && key === "unit") {
+        value = normalizeUnit(value) || "unit";
+      }
       if (control instanceof HTMLSelectElement && value &&
           ![...control.options].some((option) =>
             option.value === String(value)
@@ -425,6 +439,7 @@
   function formRecord(form) {
     const values = Object.fromEntries(new FormData(form));
     if (collection === "products") {
+      values.unit = normalizeUnit(values.unit) || "unit";
       values.defaultCogs = Math.max(0, parseNumberInput(values.defaultCogs));
       values.defaultMargin = Number(values.defaultMargin || 0);
       values.defaultSellingPrice = values.defaultCogs > 0 ||
