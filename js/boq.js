@@ -797,26 +797,20 @@
   }
 
   function unitOptions(value) {
-    const defaults = [
-      "unit",
-      "lot",
-      "set",
-      "m2",
-      "m3",
-      "kg",
-    ];
-    const catalogUnits = store.list("products").map((product) => product.unit)
-      .filter(Boolean).sort((a, b) => String(a).localeCompare(String(b)));
-    const itemUnits = items.map((item) => item.unit).filter(Boolean);
-    const options = collectUnitOptions(
-      defaults,
-      [...catalogUnits, ...itemUnits],
-      value,
-    );
+    const options = collectUnitOptions(value);
     const selected = normalizeUnit(value);
     return options.map((unit) =>
       `<option${unit === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`
     ).join("");
+  }
+
+  function syncUnitOptions(attribute, id, value) {
+    editor.querySelectorAll(
+      `[${attribute}="${CSS.escape(id)}"][data-field="unit"]`,
+    ).forEach((control) => {
+      control.innerHTML = unitOptions(value);
+      control.value = normalizeUnit(value);
+    });
   }
 
   function itemDragHandle(item) {
@@ -1962,6 +1956,9 @@
     material[input.dataset.field] = input.dataset.field === "qty"
       ? Math.max(0, Number(input.value) || 0)
       : input.value;
+    if (input.dataset.field === "unit") {
+      syncUnitOptions("data-supporting-id", material.id, material.unit);
+    }
     supportingPanel.querySelectorAll(
       `[data-supporting-id="${CSS.escape(material.id)}"]` +
         `[data-field="${CSS.escape(input.dataset.field)}"]`,
@@ -2118,6 +2115,9 @@
         item.sellingOverride = null;
       }
     } else item[input.dataset.field] = input.value;
+    if (input.dataset.field === "unit") {
+      syncUnitOptions("data-item-id", item.id, item.unit);
+    }
     editor.querySelectorAll(
       `[data-item-id="${CSS.escape(item.id)}"]` +
         `[data-field="${CSS.escape(input.dataset.field)}"]`,

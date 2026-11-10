@@ -338,31 +338,32 @@
     return collectUniqueTextValues(defaults, savedValues, currentValue);
   }
 
+  function updateProductUnitOptions(form, currentValue) {
+    const control = form.elements.namedItem("unit");
+    if (!(control instanceof HTMLSelectElement)) return;
+    const selected = normalizeUnit(currentValue) || "unit";
+    control.innerHTML = collectUnitOptions(selected).map((value) =>
+      `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`
+    ).join("");
+    control.value = selected;
+  }
+
   function updateProductFormOptions(form, record) {
     if (collection !== "products") return;
     const optionSets = {
       category: ["Network", "Cabling", "Power", "Services", "Other"],
-      unit: ["unit", "lot"],
     };
     Object.entries(optionSets).forEach(([field, defaults]) => {
       const control = form.elements.namedItem(field);
       if (!(control instanceof HTMLSelectElement)) return;
-      const selected = field === "unit"
-        ? normalizeUnit(record?.unit) || defaults[0]
-        : String(record?.[field] || control.value || defaults[0]);
-      const values = field === "unit"
-        ? collectUnitOptions(
-          defaults,
-          list("products").map((product) => product.unit).filter(Boolean)
-            .sort((a, b) => String(a).localeCompare(String(b))),
-          selected,
-        )
-        : productOptionValues(field, defaults, selected);
+      const selected = String(record?.[field] || control.value || defaults[0]);
+      const values = productOptionValues(field, defaults, selected);
       control.innerHTML = values.map((value) =>
         `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`
       ).join("");
       control.value = selected;
     });
+    updateProductUnitOptions(form, record?.unit);
   }
 
   function populateForm(record) {
@@ -400,6 +401,7 @@
         value = normalizeUnit(value) || "unit";
       }
       if (control instanceof HTMLSelectElement && value &&
+          !(collection === "products" && key === "unit") &&
           ![...control.options].some((option) =>
             option.value === String(value)
           )) {
@@ -661,6 +663,10 @@
   document.querySelector("[data-record-form]")?.addEventListener(
     "input",
     (event) => {
+      if (collection === "products" && event.target.name === "unit") {
+        updateProductUnitOptions(event.currentTarget, event.target.value);
+        return;
+      }
       const numberInput = event.target.closest("[data-product-number-input]");
       if (numberInput && !numberInput.readOnly) {
         formatNumberInputElementLive(numberInput);

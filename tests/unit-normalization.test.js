@@ -7,6 +7,11 @@ for (const name of ["boq", "records", "store", "pdf-export", "word-export", "exc
   sources[name] = await Deno.readTextFile(new URL(`../js/${name}.js`, import.meta.url));
 }
 const { normalizeUnit, collectUnitOptions, escapeHtml } = window.BOQUtils;
+const standardUnits = [
+  "btg", "core", "kg", "lot", "mtr", "node",
+  "pack", "pcs", "roll", "set", "unit",
+];
+const legacyUnits = ["btg", "core", "each", ...standardUnits.slice(2)];
 
 function equal(actual, expected, message) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -32,16 +37,17 @@ Deno.test("normalizes unit values without replacing legacy or custom units", () 
   }
 });
 
-Deno.test("excludes retired unit suggestions while retaining the current legacy value", () => {
-  const suggestions = ["Each", "METER", "Hour", "Day", "Month", "LOT", "Pack", "pack"];
-  equal(collectUnitOptions(["unit", "lot"], suggestions), ["unit", "lot", "pack"], "new record options");
-  for (const value of suggestions.slice(0, 5)) {
-    equal(
-      collectUnitOptions(["unit", "lot"], suggestions, ` ${value} `),
-      ["unit", "lot", "pack", value.toLowerCase()],
-      "legacy unit is available only when selected",
-    );
+Deno.test("uses one alphabetical unit list with each only for its active record", () => {
+  equal(collectUnitOptions(), standardUnits, "standard units");
+  equal(collectUnitOptions(), [...collectUnitOptions()].sort(), "alphabetical order");
+  for (const value of ["unit", "Pack", "m2", "M3", "meter", "hour", "day", "month", "custom"]) {
+    equal(collectUnitOptions(value), standardUnits, "current value does not add arbitrary options");
   }
+  for (const value of ["each", "Each", " EACH "]) {
+    equal(collectUnitOptions(value), legacyUnits, "each appears alphabetically for its active record");
+  }
+  collectUnitOptions("each").push("extra");
+  equal(collectUnitOptions(), standardUnits, "options cannot leak across records");
 });
 
 Deno.test("editor and Supporting Materials use unit defaults and lowercase dropdowns", () => {
@@ -53,12 +59,14 @@ Deno.test("editor and Supporting Materials use unit defaults and lowercase dropd
     equal(stored.unit, " Month ", "stored item remains unchanged");
   }
   const unitOptions = loadFunction(sources.boq, "unitOptions", {
-    store: { list: () => [{ unit: "Each" }, { unit: "METER" }, { unit: "Pack" }] },
-    items: [{ unit: "Hour" }, { unit: "PACK" }],
     normalizeUnit, collectUnitOptions, escapeHtml,
   });
-  equal(unitOptions("UNIT"), '<option selected>unit</option><option>lot</option><option>set</option><option>m2</option><option>m3</option><option>kg</option><option>pack</option>', "default and suggestions");
-  equal(unitOptions("Each").endsWith("<option selected>each</option>"), true, "legacy selection survives");
+  equal(
+    unitOptions("UNIT"),
+    standardUnits.map((unit) => `<option${unit === "unit" ? " selected" : ""}>${unit}</option>`).join(""),
+    "editor uses the shared alphabetical list",
+  );
+  equal(unitOptions("Each").includes("<option>core</option><option selected>each</option><option>kg</option>"), true, "legacy selection survives in alphabetical order");
   equal(unitOptions("unit").includes("<option>each</option>"), false, "legacy unit does not leak into other rows");
 });
 
@@ -73,23 +81,71 @@ Deno.test("product forms preserve legacy selections and reset new products to un
   const unit = new Select();
   const category = new Select();
   const form = { elements: { namedItem: (key) => ({ unit, category })[key] } };
+  const updateUnit = loadFunction(sources.records, "updateProductUnitOptions", {
+    HTMLSelectElement: Select, normalizeUnit, collectUnitOptions, escapeHtml,
+  });
   const update = loadFunction(sources.records, "updateProductFormOptions", {
     collection: "products", HTMLSelectElement: Select,
-    list: () => [{ unit: "Each" }, { unit: "MONTH" }, { unit: "Box" }, { unit: "BOX" }],
-    normalizeUnit, collectUnitOptions, escapeHtml,
+    updateProductUnitOptions: updateUnit, escapeHtml,
     productOptionValues: (_, defaults) => defaults,
   });
-  update(form, { unit: " MONTH " });
-  equal(unit.options.map((option) => option.value), ["unit", "lot", "box", "month"], "legacy product choices");
-  equal(unit.value, "month", "legacy selection");
+  update(form, { unit: " EACH " });
+  equal(unit.options.map((option) => option.value), legacyUnits, "legacy product choices");
+  equal(unit.value, "each", "legacy selection");
+  updateUnit(form, "pcs");
+  equal(unit.options.map((option) => option.value), standardUnits, "choosing another unit removes each immediately");
+  equal(unit.value, "pcs", "replacement remains selected");
   update(form, null);
   equal(unit.value, "unit", "new product ignores previous edit selection");
-  equal(unit.options.map((option) => option.value), ["unit", "lot", "box"], "new product excludes retired units");
+  equal(unit.options.map((option) => option.value), standardUnits, "new product has all shared units");
   const populate = sources.records.slice(sources.records.indexOf("function populateForm("), sources.records.indexOf("function formatProductNumberFields("));
   const normalizeIndex = populate.indexOf('value = normalizeUnit(value) || "unit";');
   if (normalizeIndex < 0 || normalizeIndex > populate.indexOf("control.add(new Option(")) {
     throw new Error("Product population must normalize the unit before adding missing select options");
   }
+});
+
+Deno.test("keeps desktop and mobile unit controls aligned after replacing each", () => {
+  const unitOptions = loadFunction(sources.boq, "unitOptions", {
+    normalizeUnit, collectUnitOptions, escapeHtml,
+  });
+  for (const attribute of ["data-item-id", "data-supporting-id"]) {
+    const controls = [{}, {}];
+    const sync = loadFunction(sources.boq, "syncUnitOptions", {
+      editor: {
+        querySelectorAll: (selector) => {
+          equal(selector, `[${attribute}="row-1"][data-field="unit"]`, "only the selected row is updated");
+          return controls;
+        },
+      },
+      CSS: { escape: (value) => value }, unitOptions, normalizeUnit,
+    });
+    sync(attribute, "row-1", "each");
+    equal(controls[0].innerHTML.includes("<option selected>each</option>"), true, "active each is selected");
+    sync(attribute, "row-1", "pcs");
+    equal(controls[0], controls[1], "desktop and mobile controls match");
+    equal(controls[0].innerHTML.includes("each"), false, "replaced each is removed from both controls");
+    equal(controls[0].value, "pcs", "replacement stays selected");
+  }
+  for (const hook of [
+    'syncUnitOptions("data-item-id", item.id, item.unit);',
+    'syncUnitOptions("data-supporting-id", material.id, material.unit);',
+  ]) {
+    if (!sources.boq.includes(hook)) throw new Error("Unit changes must update both editor controls");
+  }
+  if (!sources.records.includes("updateProductUnitOptions(event.currentTarget, event.target.value);")) {
+    throw new Error("Product unit changes must update available options");
+  }
+});
+
+Deno.test("initial product HTML and all editor dropdowns use the same unit list", async () => {
+  const html = await Deno.readTextFile(new URL("../products.html", import.meta.url));
+  const select = html.match(/<select[^>]*name="unit">([^]*?)<\/select>/)?.[1];
+  if (!select) throw new Error("Product unit select missing");
+  equal([...select.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map((match) => match[1]), standardUnits, "initial product options");
+  equal(select.includes("<option selected>unit</option>"), true, "initial default is unit rather than the first option");
+  equal((sources.boq.match(/\$\{unitOptions\(item.unit\)\}/g) || []).length, 2, "desktop/mobile BOQ Items use shared choices");
+  equal((sources.boq.match(/\$\{unitOptions\(material.unit\)\}/g) || []).length, 2, "desktop/mobile Supporting Materials use shared choices");
 });
 
 Deno.test("PDF and Word render lowercase units without modifying issued items", () => {
@@ -118,7 +174,7 @@ Deno.test("revision export normalizes a copy and leaves the stored workspace unc
   const draft = store.saveBoqDraft({
     number: "BOQ-261101", projectName: "Legacy units", status: "Draft",
     date: "2026-11-10", currency: "IDR",
-    items: [{ item: "Cable", qty: 2, unit: "Meter", unitCogs: 100, margin: 20, category: "Cabling" }],
+    items: [{ item: "Cable", qty: 2, unit: "Each", unitCogs: 100, margin: 20, category: "Cabling" }],
   });
   const currentRecord = store.issueBoq(draft);
   const before = store.exportState();
@@ -134,9 +190,9 @@ Deno.test("revision export normalizes a copy and leaves the stored workspace unc
     taxOptions: () => ({}),
   });
   const exported = revisionExportData(0);
-  equal(exported.items[0].unit, "meter", "revision output unit");
+  equal(exported.items[0].unit, "each", "revision output unit");
   equal(exported.items[0].unitCogs, 100, "pricing preserved");
-  equal(store.get("boqs", currentRecord.id).revisions[0].document.items[0].unit, "Meter", "issued snapshot casing preserved");
+  equal(store.get("boqs", currentRecord.id).revisions[0].document.items[0].unit, "Each", "issued snapshot casing preserved");
   const after = store.exportState();
   for (const key of ["collections", "settings", "currentBoqId", "meta"]) {
     equal(after[key], before[key], `export preserves workspace ${key}`);

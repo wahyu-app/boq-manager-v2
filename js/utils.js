@@ -320,13 +320,13 @@
     return String(value ?? "").trim().toLowerCase();
   }
 
-  function collectUnitOptions(defaults, suggestions, currentValue = "") {
-    const removed = new Set(["each", "meter", "hour", "day", "month"]);
-    return collectUniqueTextValues(
-      defaults.map(normalizeUnit),
-      suggestions.map(normalizeUnit).filter((unit) => !removed.has(unit)),
-      normalizeUnit(currentValue),
-    );
+  function collectUnitOptions(currentValue = "") {
+    const units = [
+      "btg", "core", "kg", "lot", "mtr", "node",
+      "pack", "pcs", "roll", "set", "unit",
+    ];
+    if (normalizeUnit(currentValue) === "each") units.splice(2, 0, "each");
+    return units;
   }
 
   function collectUniqueTextValues(...groups) {
