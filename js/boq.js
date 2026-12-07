@@ -2,6 +2,9 @@
   const editor = document.querySelector("[data-boq-editor]");
   if (!editor) return;
 
+  const dragScrollEdge = 56;
+  const dragScrollStep = 12;
+
   const calculations = window.BOQCalculations;
   const {
     calculateItem,
@@ -62,6 +65,8 @@
   const supportingBody = editor.querySelector("[data-supporting-body]");
   const supportingMobile = editor.querySelector("[data-supporting-mobile]");
   const supportingTable = editor.querySelector("[data-supporting-table]");
+  const pageHeader = editor.querySelector(".editor-page-header");
+  const mobileSaveBar = document.querySelector(".mobile-save-bar");
   const currencySelect = document.querySelector("#boq-currency");
   const commissionInput = document.querySelector("[data-commission]");
   const commissionCurrency = document.querySelector(
@@ -469,7 +474,6 @@
       button.hidden = !(currentRecord?.workingRevision !== null &&
         currentRecord?.revisions?.length)
     );
-    const mobileSaveBar = document.querySelector(".mobile-save-bar");
     if (mobileSaveBar) mobileSaveBar.hidden = won;
     const itemsEditable = canEditItems();
     editor.classList.toggle("items-readonly", !itemsEditable);
@@ -944,6 +948,7 @@
   }
 
   function renderSupportingMaterials() {
+    clearSupportingDrag();
     supportingBody.innerHTML = supportingMaterials.map((material, index) =>
       supportingDesktopRow(material, index + 1)
     ).join("");
@@ -1070,11 +1075,105 @@
   }
 
   function clearSupportingDrag() {
-    supportingPanel?.querySelectorAll(".is-dragging, .drop-before, .drop-after")
-      .forEach((element) =>
-        element.classList.remove("is-dragging", "drop-before", "drop-after")
-      );
+    const drag = supportingDrag;
+    if (!drag) return;
     supportingDrag = null;
+    if (drag.frame !== null) cancelAnimationFrame(drag.frame);
+    drag.sourceRow.classList.remove("is-dragging");
+    drag.targetRow?.classList.remove("drop-before", "drop-after");
+    if (drag.handle.hasPointerCapture?.(drag.pointerId)) {
+      drag.handle.releasePointerCapture(drag.pointerId);
+    }
+  }
+
+  function supportingDragBounds(drag) {
+    const rect = drag.list.getBoundingClientRect();
+    const viewportTop = Math.max(
+      0,
+      pageHeader?.getBoundingClientRect().bottom || 0,
+    );
+    const saveBar = mobileSaveBar?.getBoundingClientRect();
+    const viewportBottom = saveBar?.height
+      ? Math.min(window.innerHeight, saveBar.top)
+      : window.innerHeight;
+    const listBottom = rect.top + drag.list.clientHeight;
+    const top = Math.max(
+      viewportTop,
+      rect.top,
+      drag.tableHeader?.getBoundingClientRect().bottom || 0,
+    );
+    const bottom = Math.min(viewportBottom, listBottom);
+    // The sticky headers and save bar can cover the row under the pointer.
+    const inRange = bottom - top >= 2 && drag.x >= Math.max(0, rect.left) &&
+      drag.x < Math.min(window.innerWidth, rect.left + drag.list.clientWidth) &&
+      drag.y >= (rect.top <= viewportTop ? 0 : rect.top) &&
+      drag.y < (listBottom >= viewportBottom ? window.innerHeight : listBottom);
+    return {
+      inRange, top, bottom, viewportTop, viewportBottom,
+      listTop: rect.top, listBottom,
+    };
+  }
+
+  function updateSupportingDropTarget(drag, bounds) {
+    let row = null;
+    let position = null;
+    if (bounds.inRange) {
+      const y = Math.min(bounds.bottom - 1, Math.max(bounds.top + 1, drag.y));
+      const hit = document.elementFromPoint(drag.x, y);
+      let target = hit?.closest("[data-supporting-row]");
+      if (hit === drag.list && drag.tableHeader) {
+        // The table's scroll surface can intercept hits over visible rows.
+        target = [...supportingBody.rows].find((row) => {
+          const rect = row.getBoundingClientRect();
+          return y >= rect.top && y < rect.bottom;
+        });
+      }
+      if (target && drag.list.contains(target) &&
+          target.dataset.supportingId && target.dataset.supportingId !== drag.id) {
+        const rect = target.getBoundingClientRect();
+        row = target;
+        position = y < rect.top + rect.height / 2 ? "before" : "after";
+      }
+    }
+    if (row === drag.targetRow && position === drag.position) return;
+    drag.targetRow?.classList.remove("drop-before", "drop-after");
+    drag.targetRow = row;
+    drag.position = position;
+    row?.classList.add(`drop-${position}`);
+  }
+
+  function scrollSupportingDrag(drag, bounds) {
+    if (!bounds.inRange) return;
+    const edge = Math.min(dragScrollEdge, (bounds.bottom - bounds.top) / 2);
+    const direction = drag.y < bounds.top + edge
+      ? -1
+      : drag.y > bounds.bottom - edge ? 1 : 0;
+    if (!direction) return;
+
+    if (drag.tableHeader) {
+      const previousTop = drag.list.scrollTop;
+      drag.list.scrollTop += direction * dragScrollStep;
+      if (drag.list.scrollTop !== previousTop) return;
+    }
+
+    // Scroll the page only far enough to uncover a clipped edge of the list.
+    const hidden = direction < 0 ? bounds.viewportTop - bounds.listTop
+      : bounds.listBottom - bounds.viewportBottom;
+    const page = document.scrollingElement;
+    if (page && hidden >= 1) {
+      page.scrollTop += direction * Math.min(dragScrollStep, hidden);
+    }
+  }
+
+  function refreshSupportingDropTarget() {
+    const drag = supportingDrag;
+    if (!drag) return;
+    drag.frame = null;
+    if (!drag.sourceRow.isConnected || !drag.list.clientHeight) {
+      clearSupportingDrag();
+      return;
+    }
+    updateSupportingDropTarget(drag, supportingDragBounds(drag));
   }
 
   function applySupportingReorderState() {
@@ -1502,19 +1601,22 @@
   }
 
   function autoScrollDuringDrag(clientY) {
-    const threshold = 56;
     const tableWrap = editor.querySelector("[data-editor-table]");
     if (tableWrap && !tableWrap.hidden && tableWrap.offsetParent !== null) {
       const bounds = tableWrap.getBoundingClientRect();
       if (clientY > bounds.top && clientY < bounds.bottom) {
-        if (clientY < bounds.top + threshold) tableWrap.scrollTop -= 12;
-        if (clientY > bounds.bottom - threshold) tableWrap.scrollTop += 12;
+        if (clientY < bounds.top + dragScrollEdge) {
+          tableWrap.scrollTop -= dragScrollStep;
+        }
+        if (clientY > bounds.bottom - dragScrollEdge) {
+          tableWrap.scrollTop += dragScrollStep;
+        }
         return;
       }
     }
-    if (clientY < threshold) globalThis.scrollBy(0, -12);
-    if (clientY > globalThis.innerHeight - threshold) {
-      globalThis.scrollBy(0, 12);
+    if (clientY < dragScrollEdge) globalThis.scrollBy(0, -dragScrollStep);
+    if (clientY > globalThis.innerHeight - dragScrollEdge) {
+      globalThis.scrollBy(0, dragScrollStep);
     }
   }
 
@@ -1990,56 +2092,57 @@
   editor.addEventListener("pointerdown", (event) => {
     const handle = event.target.closest("[data-supporting-drag-handle]");
     if (!supportingReorderMode || !canEditSupportingMaterials() || !handle ||
-        event.button > 0) return;
+        supportingDrag || event.button > 0) return;
     const row = handle.closest("[data-supporting-row]");
     if (!row) return;
     event.preventDefault();
     handle.setPointerCapture?.(event.pointerId);
-    clearSupportingDrag();
+    const table = row.closest("[data-supporting-table]");
     supportingDrag = {
       id: handle.dataset.supportingId,
       pointerId: event.pointerId,
+      handle,
+      list: table || supportingMobile,
+      tableHeader: table?.querySelector("thead"),
       sourceRow: row,
-      targetId: null,
-      position: "before",
+      targetRow: null,
+      position: null,
+      x: event.clientX,
+      y: event.clientY,
+      frame: null,
     };
     row.classList.add("is-dragging");
   });
 
   editor.addEventListener("pointermove", (event) => {
-    if (supportingDrag?.pointerId !== event.pointerId) return;
+    const drag = supportingDrag;
+    if (drag?.pointerId !== event.pointerId) return;
     event.preventDefault();
-    supportingPanel.querySelectorAll(".drop-before, .drop-after")
-      .forEach((element) =>
-        element.classList.remove("drop-before", "drop-after")
-      );
-    supportingDrag.targetId = null;
-    const target = document.elementFromPoint(event.clientX, event.clientY)
-      ?.closest("[data-supporting-row]");
-    if (!target || target === supportingDrag.sourceRow) return;
-    const targetId = target.dataset.supportingId;
-    if (!targetId || targetId === supportingDrag.id) return;
-    const bounds = target.getBoundingClientRect();
-    const position = event.clientY < bounds.top + bounds.height / 2
-      ? "before"
-      : "after";
-    target.classList.add(position === "before" ? "drop-before" : "drop-after");
-    supportingDrag.targetId = targetId;
-    supportingDrag.position = position;
-    autoScrollDuringDrag(event.clientY);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    scrollSupportingDrag(drag, supportingDragBounds(drag));
+    if (drag.frame === null) {
+      drag.frame = requestAnimationFrame(refreshSupportingDropTarget);
+    }
   });
 
   editor.addEventListener("pointerup", (event) => {
-    if (supportingDrag?.pointerId !== event.pointerId) return;
+    const drag = supportingDrag;
+    if (drag?.pointerId !== event.pointerId) return;
     event.preventDefault();
-    const { id, targetId, position } = supportingDrag;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    updateSupportingDropTarget(drag, supportingDragBounds(drag));
+    const targetId = drag.targetRow?.dataset.supportingId;
     clearSupportingDrag();
-    if (targetId) reorderSupportingMaterial(id, targetId, position);
+    if (targetId) reorderSupportingMaterial(drag.id, targetId, drag.position);
   });
 
-  editor.addEventListener("pointercancel", (event) => {
-    if (supportingDrag?.pointerId === event.pointerId) clearSupportingDrag();
-  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    editor.addEventListener(type, (event) => {
+      if (supportingDrag?.pointerId === event.pointerId) clearSupportingDrag();
+    });
+  }
 
   editor.addEventListener("keydown", (event) => {
     const handle = event.target.closest("[data-supporting-drag-handle]");
