@@ -2,6 +2,94 @@
   body[data-page="dashboard"] .main-content {
     padding-bottom: 28px;
   }
+
+  .boq-items-panel.is-fullscreen .editor-table {
+    --editor-table-min-width: 0px;
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .boq-items-panel.is-fullscreen .editor-category-sticky {
+    width: 100%;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-index {
+    width: 36px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-part-number {
+    width: 98px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-name {
+    width: auto;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-category {
+    width: 108px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-qty {
+    width: 60px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-unit {
+    width: 72px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-money {
+    width: 114px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-margin {
+    width: 104px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-actions {
+    width: 40px;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1359px) {
+  .fullscreen-summary-item {
+    padding: 10px 14px;
+  }
+
+  .fullscreen-summary-total {
+    min-width: 186px;
+    padding: 10px 16px;
+  }
+}
+
+@media (min-width: 1360px) {
+  .boq-items-panel.is-fullscreen .item-col-part-number {
+    width: 112px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-category {
+    width: 130px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-qty {
+    width: 68px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-unit {
+    width: 82px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-money {
+    width: 124px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-margin {
+    width: 108px;
+  }
+
+  .boq-items-panel.is-fullscreen .item-col-actions {
+    width: 42px;
+  }
 }
 
 @media (min-width: 992px) {
@@ -287,6 +375,47 @@
 
   .table-wrap {
     overscroll-behavior-inline: contain;
+  }
+
+  .boq-items-panel.is-fullscreen > .boq-items-fullscreen-footer {
+    flex-direction: column;
+  }
+
+  .fullscreen-summary-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fullscreen-summary-item {
+    padding: 8px 12px;
+  }
+
+  .fullscreen-summary-item[data-tax-summary-row] {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .fullscreen-summary-item:nth-child(5) {
+    border-left: 0;
+  }
+
+  .fullscreen-summary-total {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
+  .fullscreen-summary-total > strong .currency-accounting {
+    width: auto;
+  }
+
+  body.boq-items-fullscreen .toast-region {
+    right: 40px;
+    bottom: 148px;
   }
 }
 

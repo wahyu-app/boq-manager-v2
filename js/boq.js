@@ -47,6 +47,7 @@
   let editItems = true;
   let currentView = "all";
   let reorderMode = false;
+  let itemsFullscreen = false;
   let activeDrag = null;
   let supportingMaterials = [];
   let supportingEditMode = true;
@@ -57,6 +58,9 @@
   let pendingIssueNote = "";
   let pendingSaveContinuation = null;
 
+  const itemsPanel = editor.querySelector(".boq-items-panel");
+  const fullscreenToggle = editor.querySelector("[data-toggle-fullscreen]");
+  const fullscreenBackButton = editor.querySelector("[data-exit-fullscreen]");
   const desktopBody = editor.querySelector("[data-items-body]");
   const mobileList = editor.querySelector("[data-mobile-items]");
   const desktopTableWrap = editor.querySelector("[data-editor-table]");
@@ -68,10 +72,10 @@
   const pageHeader = editor.querySelector(".editor-page-header");
   const mobileSaveBar = document.querySelector(".mobile-save-bar");
   const currencySelect = document.querySelector("#boq-currency");
-  const commissionInput = document.querySelector("[data-commission]");
-  const commissionCurrency = document.querySelector(
-    "[data-commission-currency]",
-  );
+  const commissionInputs = [...document.querySelectorAll("[data-commission]")];
+  const commissionCurrencies = [
+    ...document.querySelectorAll("[data-commission-currency]"),
+  ];
 
   function catalogRecords() {
     return store.list("products").filter((product) =>
@@ -289,14 +293,16 @@
         : [];
       supportingMaterials = store.purchasingItemsFor(record)
         .map(normalizeSupportingMaterial);
-      document.querySelector("[data-save-state]").textContent =
-        record.workingRevision !== null
-          ? `Draft changes for ${store.revisionLabel(record.workingRevision)}`
-          : record.status === "Won"
-          ? `${store.revisionLabel(record.activeRevisionNumber)} won and locked`
-          : record.status === "Issued"
-          ? `${store.revisionLabel(record.activeRevisionNumber)} issued and locked`
-          : "All changes saved";
+      const saveStateMessage = record.workingRevision !== null
+        ? `Draft changes for ${store.revisionLabel(record.workingRevision)}`
+        : record.status === "Won"
+        ? `${store.revisionLabel(record.activeRevisionNumber)} won and locked`
+        : record.status === "Issued"
+        ? `${store.revisionLabel(record.activeRevisionNumber)} issued and locked`
+        : "All changes saved";
+      document.querySelectorAll("[data-save-state]").forEach((element) =>
+        element.textContent = saveStateMessage
+      );
     } else {
       currentRecordId = null;
       items = [];
@@ -451,7 +457,7 @@
     if (numberInput && currentRecord?.revisions?.length) {
       numberInput.disabled = true;
     }
-    if (commissionInput) commissionInput.disabled = locked;
+    commissionInputs.forEach((input) => input.disabled = locked);
     document.querySelectorAll("[data-save]").forEach((button) =>
       button.hidden = locked
     );
@@ -559,6 +565,9 @@
     controls.forEach((control) => control.setAttribute("aria-invalid", "true"));
     const focusTarget = controls.find((control) => control.offsetParent !== null) ||
       controls[0];
+    if (itemsFullscreen && focusTarget && !itemsPanel?.contains(focusTarget)) {
+      setItemsFullscreen(false);
+    }
     focusTarget?.focus();
     window.BOQApp.showToast(validation.message, "error");
   }
@@ -1190,6 +1199,7 @@
   }
 
   function showSupportingValidation(validation) {
+    if (itemsFullscreen) setItemsFullscreen(false);
     supportingPanel?.querySelectorAll('[aria-invalid="true"]')
       .forEach((control) => control.removeAttribute("aria-invalid"));
     const error = validation.errors[0];
@@ -1353,16 +1363,53 @@
     }
   }
 
+  function closeEditorMenus() {
+    editor.querySelectorAll(".dropdown-menu:not([hidden])").forEach(
+      (menu) => {
+        menu.hidden = true;
+        menu.classList.remove("dropdown-menu-up", "dropdown-menu-floating");
+        menu.style.removeProperty("top");
+        menu.style.removeProperty("left");
+        menu.style.removeProperty("max-height");
+        menu.style.removeProperty("max-width");
+        menu.previousElementSibling?.setAttribute("aria-expanded", "false");
+      },
+    );
+  }
+
+  function setItemsFullscreen(enabled, options = {}) {
+    const nextState = Boolean(enabled) && window.innerWidth >= 768;
+    if (nextState === itemsFullscreen && !options.force) return;
+    itemsFullscreen = nextState;
+    closeEditorMenus();
+    itemsPanel?.classList.toggle("is-fullscreen", itemsFullscreen);
+    document.body.classList.toggle("boq-items-fullscreen", itemsFullscreen);
+    document.dispatchEvent(
+      new CustomEvent("boq:fullscreen-changed", {
+        detail: { active: itemsFullscreen },
+      }),
+    );
+    fullscreenToggle?.setAttribute("aria-pressed", String(itemsFullscreen));
+    if (fullscreenBackButton) fullscreenBackButton.hidden = !itemsFullscreen;
+    if (!itemsFullscreen && options.restoreFocus) {
+      try {
+        fullscreenToggle?.focus({ preventScroll: true });
+      } catch (_error) {
+        fullscreenToggle?.focus();
+      }
+    }
+    requestAnimationFrame(updateStickyColumnsState);
+  }
+
   function updateCommissionInput() {
-    if (commissionCurrency) {
-      commissionCurrency.textContent = formatCurrencyParts(
-        commission,
-        currentCurrency(),
-      ).symbol;
-    }
-    if (commissionInput && document.activeElement !== commissionInput) {
-      commissionInput.value = formatNumberInput(commission);
-    }
+    const symbol = formatCurrencyParts(commission, currentCurrency()).symbol;
+    commissionCurrencies.forEach((node) => node.textContent = symbol);
+    const formatted = formatNumberInput(commission);
+    commissionInputs.forEach((input) => {
+      if (document.activeElement !== input) {
+        input.value = formatted;
+      }
+    });
   }
 
   function documentPayload() {
@@ -2507,6 +2554,12 @@
         `${revision.label} will be marked void. The previous issued revision will become active.`;
       window.BOQModal.open("void-revision-modal");
     }
+    if (event.target.closest("[data-toggle-fullscreen]")) {
+      setItemsFullscreen(true);
+    }
+    if (event.target.closest("[data-exit-fullscreen]")) {
+      setItemsFullscreen(false, { restoreFocus: true });
+    }
     if (event.target.closest("[data-toggle-subtotals]")) {
       showCategorySubtotals = !showCategorySubtotals;
       saveEditorPreferences();
@@ -2779,11 +2832,37 @@
     },
   );
 
+  editor.addEventListener("click", (event) => {
+    if (!itemsFullscreen || !event.target.closest("[data-save]")) return;
+    const informationForm = document.querySelector("#boq-info");
+    if (informationForm && !informationForm.checkValidity()) {
+      setItemsFullscreen(false);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !itemsFullscreen) return;
+    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+    const openMenu = editor.querySelector(".dropdown-menu:not([hidden])");
+    if (openMenu) {
+      event.preventDefault();
+      const trigger = openMenu.previousElementSibling;
+      closeEditorMenus();
+      trigger?.focus?.();
+      return;
+    }
+    event.preventDefault();
+    setItemsFullscreen(false, { restoreFocus: true });
+  }, { capture: true });
   document.querySelector("[data-catalog-search]")?.addEventListener("input", updateCatalogResults);
   desktopTableWrap?.addEventListener("scroll", updateStickyColumnsState, {
     passive: true,
   });
-  globalThis.addEventListener("resize", updateStickyColumnsState);
+  globalThis.addEventListener("resize", () => {
+    if (itemsFullscreen && window.innerWidth < 768) {
+      setItemsFullscreen(false);
+    }
+    updateStickyColumnsState();
+  });
   if (desktopTableWrap && globalThis.ResizeObserver) {
     const observer = new globalThis.ResizeObserver(updateStickyColumnsState);
     observer.observe(desktopTableWrap);
@@ -2793,13 +2872,15 @@
     applyViewState();
     updateStickyColumnsState();
   });
-  commissionInput?.addEventListener("input", () => {
-    formatNumberInputElementLive(commissionInput);
-    commission = Math.max(0, parseNumberInput(commissionInput.value));
-    updateSummary();
-    markDirty();
+  commissionInputs.forEach((input) => {
+    input.addEventListener("input", () => {
+      formatNumberInputElementLive(input);
+      commission = Math.max(0, parseNumberInput(input.value));
+      updateSummary();
+      markDirty();
+    });
+    input.addEventListener("blur", updateCommissionInput);
   });
-  commissionInput?.addEventListener("blur", updateCommissionInput);
   document.querySelectorAll("#boq-info input, #boq-info select, #boq-info textarea")
     .forEach((input) => input.addEventListener("input", () => {
       input.removeAttribute("aria-invalid");
@@ -2885,6 +2966,7 @@
       supportingMaterials.map((material) => ({ ...material })),
     getCategories: categories,
     getView: () => currentView,
+    isItemsFullscreen: () => itemsFullscreen,
     getSettings: () => ({ ...settings }),
     buildPdfPreview,
     getExportData: currentExportData,

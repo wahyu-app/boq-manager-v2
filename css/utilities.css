@@ -65,6 +65,10 @@
   display: inline-flex;
 }
 
+.icon-button.desktop-only {
+  display: inline-grid;
+}
+
 .mobile-only {
   display: none;
 }

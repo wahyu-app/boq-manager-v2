@@ -38,8 +38,10 @@
           <header class="page-header editor-page-header">
             <div class="page-header-copy">
               <div class="cluster editor-kicker">
-                <a class="link text-sm" href="boqs.html">← BOQs</a><span
+                <a class="link text-sm" href="boqs.html" data-editor-back
+                >← BOQs</a><span
                   class="subtle"
+                  data-editor-back-separator
                 >/</span><span class="number text-sm" data-editor-number
                 >New</span><span class="status status-draft" data-editor-status
                 >Draft</span><span
@@ -47,6 +49,14 @@
                   data-editor-customer-po
                   hidden
                 ></span><span class="badge" data-editor-revision hidden></span>
+                <button
+                  class="link text-sm editor-fullscreen-back"
+                  type="button"
+                  data-exit-fullscreen
+                  aria-label="Back"
+                  title="Back (Esc)"
+                  hidden
+                >← Back</button>
               </div>
               <h1 data-editor-title>New BOQ</h1>
               <p class="editor-header-meta">
@@ -262,15 +272,35 @@
                 class="panel boq-items-panel"
                 aria-labelledby="boq-items-heading"
               >
-                <div class="panel-header">
-                  <div>
+                <div class="panel-header boq-items-header">
+                  <div class="boq-items-header-copy">
                     <h2 id="boq-items-heading">BOQ Items</h2>
                     <p>
                       <span data-item-count>0 items</span> · Edit values
                       directly; totals update immediately.
                     </p>
-                  </div><span class="badge desktop-only"
-                  >Enter adds a custom item</span>
+                  </div>
+                  <div class="boq-items-header-actions">
+                    <span class="badge desktop-only"
+                    >Enter adds a custom item</span>
+                    <button
+                      class="icon-button desktop-only"
+                      type="button"
+                      data-toggle-fullscreen
+                      aria-pressed="false"
+                      aria-label="Full screen"
+                      title="Full screen"
+                    >
+                      <svg
+                        class="icon"
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        data-fullscreen-enter-icon
+                      >
+                        <path d="M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
                 <div class="toolbar editor-toolbar">
                   <div class="toolbar-group">
@@ -390,6 +420,81 @@
                     </button>
                   </div>
                 </div>
+                <footer
+                  class="boq-items-fullscreen-footer"
+                  aria-label="BOQ financial summary"
+                >
+                  <div class="fullscreen-summary-metrics" aria-live="polite">
+                    <div class="fullscreen-summary-item">
+                      <span>Total COGS</span>
+                      <strong data-summary="totalCogs"><span
+                          class="currency-accounting"
+                          aria-label="$0.00"
+                        ><span
+                            class="currency-accounting-symbol"
+                            aria-hidden="true"
+                          >$</span><span
+                            class="currency-accounting-value"
+                            aria-hidden="true"
+                          >0.00</span></span></strong>
+                    </div>
+                    <div class="fullscreen-summary-item fullscreen-summary-commission">
+                      <span>Commission</span>
+                      <label class="summary-input-wrap fullscreen-commission-wrap"><span
+                          class="sr-only"
+                        >Commission</span><span
+                          class="summary-input-currency"
+                          data-commission-currency
+                          aria-hidden="true"
+                        >$</span><input
+                          class="editor-input numeric"
+                          type="text"
+                          inputmode="decimal"
+                          value="0"
+                          data-commission
+                        ></label>
+                    </div>
+                    <div class="fullscreen-summary-item">
+                      <span>Gross profit</span>
+                      <strong data-summary="marginValue"><span
+                          class="currency-accounting"
+                          aria-label="$0.00"
+                        ><span
+                            class="currency-accounting-symbol"
+                            aria-hidden="true"
+                          >$</span><span
+                            class="currency-accounting-value"
+                            aria-hidden="true"
+                          >0.00</span></span></strong>
+                    </div>
+                    <div class="fullscreen-summary-item">
+                      <span>Gross margin %</span>
+                      <strong class="positive" data-summary="marginPercent"
+                      >0.0%</strong>
+                    </div>
+                    <div class="fullscreen-summary-item" data-tax-summary-row hidden>
+                      <span>Total selling</span>
+                      <strong data-summary="totalSelling"></strong>
+                    </div>
+                    <div class="fullscreen-summary-item" data-tax-summary-row hidden>
+                      <span>Tax <span data-summary-tax-rate></span></span>
+                      <strong data-summary="taxValue"></strong>
+                    </div>
+                  </div>
+                  <div class="fullscreen-summary-total" aria-live="polite">
+                    <span data-summary-total-label>Total selling</span>
+                    <strong data-summary="finalTotal"><span
+                        class="currency-accounting"
+                        aria-label="$0.00"
+                      ><span
+                          class="currency-accounting-symbol"
+                          aria-hidden="true"
+                        >$</span><span
+                          class="currency-accounting-value"
+                          aria-hidden="true"
+                        >0.00</span></span></strong>
+                  </div>
+                </footer>
               </section>
 
               <section

@@ -101,5 +101,6 @@
   });
   document.addEventListener("boq:auth-ready", scheduleEditorLayout);
   document.addEventListener("boq:workspace-updated", scheduleEditorLayout);
+  document.addEventListener("boq:fullscreen-changed", scheduleEditorLayout);
   scheduleEditorLayout();
 })();
