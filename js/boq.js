@@ -325,6 +325,7 @@
     supportingReorderMode = false;
     updateCommissionInput();
     updateEditorHeader();
+    updateItemsSaveState();
     renderSupportingMaterials();
     applyEditorMode();
   }
@@ -1377,10 +1378,46 @@
     );
   }
 
+  function hasFullscreenQueryParam() {
+    return new URLSearchParams(window.location.search).get("fullscreen") === "1";
+  }
+
+  function editorRecordUrl(recordId, fullscreen = itemsFullscreen) {
+    const params = new URLSearchParams();
+    if (recordId) params.set("id", recordId);
+    if (fullscreen) params.set("fullscreen", "1");
+    const query = params.toString();
+    return query ? `boq-editor.html?${query}` : "boq-editor.html";
+  }
+
+  function syncFullscreenUrl(enabled) {
+    try {
+      const url = new URL(window.location.href);
+      if (enabled) {
+        url.searchParams.set("fullscreen", "1");
+      } else {
+        url.searchParams.delete("fullscreen");
+      }
+      if (url.href !== window.location.href) {
+        window.history.replaceState(window.history.state, "", url);
+      }
+    } catch (_error) {
+      // Ignore history updates in restricted document environments.
+    }
+  }
+
   function setItemsFullscreen(enabled, options = {}) {
     const nextState = Boolean(enabled) && window.innerWidth >= 768;
-    if (nextState === itemsFullscreen && !options.force) return;
+    if (nextState === itemsFullscreen && !options.force) {
+      if (options.syncUrl !== false && !nextState && hasFullscreenQueryParam()) {
+        syncFullscreenUrl(false);
+      }
+      return;
+    }
     itemsFullscreen = nextState;
+    if (options.syncUrl !== false) {
+      syncFullscreenUrl(itemsFullscreen);
+    }
     closeEditorMenus();
     itemsPanel?.classList.toggle("is-fullscreen", itemsFullscreen);
     document.body.classList.toggle("boq-items-fullscreen", itemsFullscreen);
@@ -1457,11 +1494,24 @@
     };
   }
 
+  function updateItemsSaveState() {
+    const state = document.querySelector("[data-boq-items-save-state]");
+    if (!state) return;
+    state.textContent = isIssuedLocked()
+      ? "Locked"
+      : dirty
+      ? "Unsaved changes"
+      : currentRecord
+      ? "All changes saved"
+      : "Not saved yet";
+  }
+
   function markDirty() {
     dirty = true;
     document.querySelectorAll("[data-save-state]").forEach((element) =>
       element.textContent = "Unsaved changes"
     );
+    updateItemsSaveState();
   }
 
   function addItem(source = {}) {
@@ -2028,9 +2078,14 @@
     updateSupportingCatalogHistory();
     supportingDirty = false;
     updateSupportingSaveState();
-    history.replaceState(null, "", `boq-editor.html?id=${encodeURIComponent(record.id)}`);
+    history.replaceState(
+      history.state,
+      "",
+      editorRecordUrl(record.id, itemsFullscreen),
+    );
     updateEditorHeader();
     applyEditorMode();
+    updateItemsSaveState();
     renderRevisionHistory();
     if (issuing && window.BOQAuth?.push) {
       document.querySelectorAll("[data-save-state]").forEach((element) =>
@@ -2899,6 +2954,7 @@
         if (!record) throw new Error("Unable to save this BOQ.");
         dirty = false;
         supportingDirty = false;
+        updateItemsSaveState();
         updateSupportingSaveState();
         document.querySelectorAll("[data-save-state]").forEach((element) =>
           element.textContent = record.cloudSyncPending
@@ -2976,5 +3032,6 @@
   initializeDocument();
   renderItems();
   updateCatalogResults();
+  if (hasFullscreenQueryParam()) setItemsFullscreen(true);
   openRequestedView();
 })();

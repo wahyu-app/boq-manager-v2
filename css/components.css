@@ -473,8 +473,12 @@ body.boq-items-fullscreen [data-boq-editor] {
   --editor-fullscreen-inset: var(--space-6);
 }
 
+.editor-fullscreen-back {
+  padding: 0;
+  text-align: left;
+}
+
 body.boq-items-fullscreen [data-editor-back],
-body.boq-items-fullscreen [data-editor-back-separator],
 body.boq-items-fullscreen [data-toggle-fullscreen] {
   display: none !important;
 }

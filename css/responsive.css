@@ -593,11 +593,14 @@
     grid-column: 1 / -1;
   }
 
+  .boq-items-panel .panel-header,
   .supporting-materials-panel .panel-header {
     align-items: flex-start;
     flex-wrap: wrap;
   }
 
+  .boq-items-header-actions,
+  .boq-items-panel [data-boq-items-save-state],
   .supporting-materials-panel [data-supporting-save-state] {
     max-width: 100%;
   }

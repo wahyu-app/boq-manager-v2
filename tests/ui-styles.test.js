@@ -859,14 +859,17 @@ Deno.test("only allows BOQ item changes while Edit is on", () => {
 });
 
 Deno.test("adds a custom BOQ item with Enter while editing", () => {
+  if (
+    editorHtml.includes("Enter adds a custom item") ||
+    editorHtml.includes("Enter moves to the next field")
+  ) {
+    throw new Error("BOQ Items header must show save status instead of Enter hints");
+  }
   assertIncludes(
     editorHtml,
-    "Enter adds a custom item",
-    "the BOQ Items keyboard hint must describe the Enter action",
+    'class="badge"\n                      data-boq-items-save-state\n                    >Not saved yet</span>',
+    "BOQ Items header must render a concise save status badge",
   );
-  if (editorHtml.includes("Enter moves to the next field")) {
-    throw new Error("the previous Enter navigation hint must be removed");
-  }
   assertIncludes(
     boqSource,
     'if (event.key === "Enter") {',

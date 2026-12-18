@@ -27,18 +27,21 @@ function equal(actual, expected, message) {
   }
 }
 
-const setFullscreenSource = boqSource.match(
-  /function setItemsFullscreen\(enabled, options = \{\}\) \{[\s\S]*?\n  \}/,
+const fullscreenHelpersSource = boqSource.match(
+  /function hasFullscreenQueryParam\(\) \{[\s\S]*?function setItemsFullscreen\(enabled, options = \{\}\) \{[\s\S]*?\n  \}/,
 )?.[0];
-if (!setFullscreenSource) {
-  throw new Error("setItemsFullscreen function missing in js/boq.js");
+if (!fullscreenHelpersSource) {
+  throw new Error("fullscreen helpers missing in js/boq.js");
 }
 
-function createFullscreenHarness({ width = 1440 } = {}) {
-  let itemsFullscreen = false;
+function createFullscreenHarness({
+  width = 1440,
+  href = "https://example.test/boq-editor.html?id=boq-1",
+} = {}) {
   let stickyCalls = 0;
   let closedMenus = 0;
   let focusedToggle = false;
+  let replaceCalls = 0;
   const dispatchedEvents = [];
   const panelClasses = new Set();
   const bodyClasses = new Set();
@@ -56,7 +59,25 @@ function createFullscreenHarness({ width = 1440 } = {}) {
         enabled ? panelClasses.add(name) : panelClasses.delete(name),
     },
   };
-  const window = { innerWidth: width };
+  let currentUrl = new URL(href);
+  const window = {
+    innerWidth: width,
+    location: {
+      get href() {
+        return currentUrl.href;
+      },
+      get search() {
+        return currentUrl.search;
+      },
+    },
+    history: {
+      state: { preserved: true },
+      replaceState: (_state, _title, nextUrl) => {
+        replaceCalls += 1;
+        currentUrl = new URL(String(nextUrl), currentUrl.href);
+      },
+    },
+  };
   const document = {
     body: {
       classList: {
@@ -76,8 +97,11 @@ function createFullscreenHarness({ width = 1440 } = {}) {
     "updateStickyColumnsState",
     "requestAnimationFrame",
     `let itemsFullscreen = false;
-     ${setFullscreenSource}
+     ${fullscreenHelpersSource}
      return {
+       hasFullscreenQueryParam,
+       editorRecordUrl,
+       syncFullscreenUrl,
        setItemsFullscreen,
        isFullscreen: () => itemsFullscreen,
      };`,
@@ -103,6 +127,8 @@ function createFullscreenHarness({ width = 1440 } = {}) {
     toggleAttrs,
     fullscreenBackButton,
     dispatchedEvents,
+    getHref: () => currentUrl.href,
+    getReplaceCalls: () => replaceCalls,
     getStickyCalls: () => stickyCalls,
     getClosedMenus: () => closedMenus,
     wasToggleFocused: () => focusedToggle,
@@ -123,6 +149,11 @@ Deno.test("toggles BOQ Items fullscreen state, header Back kicker, layout event,
   equal(harness.fullscreenBackButton.hidden, false, "reveals header Back kicker");
   equal(harness.dispatchedEvents.at(-1)?.type, "boq:fullscreen-changed", "notifies editor layout");
   equal(harness.dispatchedEvents.at(-1)?.detail?.active, true, "reports active state");
+  equal(
+    harness.getHref(),
+    "https://example.test/boq-editor.html?id=boq-1&fullscreen=1",
+    "persists fullscreen state in the editor URL for reloads",
+  );
   equal(harness.getClosedMenus(), 1, "closes open menus on enter");
   equal(harness.getStickyCalls(), 1, "refreshes sticky column boundary");
 
@@ -137,7 +168,45 @@ Deno.test("toggles BOQ Items fullscreen state, header Back kicker, layout event,
   equal(harness.toggleAttrs.get("aria-pressed"), "false", "button reports inactive");
   equal(harness.fullscreenBackButton.hidden, true, "hides header Back kicker");
   equal(harness.dispatchedEvents.at(-1)?.detail?.active, false, "reports exited state");
+  equal(
+    harness.getHref(),
+    "https://example.test/boq-editor.html?id=boq-1",
+    "clears fullscreen query param when exiting",
+  );
   equal(harness.wasToggleFocused(), true, "restores focus to toggle button");
+});
+
+Deno.test("restores fullscreen on reload from URL and preserves it across saves", () => {
+  const reloaded = createFullscreenHarness({
+    width: 1440,
+    href: "https://example.test/boq-editor.html?id=boq-1&fullscreen=1",
+  });
+  equal(reloaded.hasFullscreenQueryParam(), true, "detects fullscreen URL param");
+  reloaded.setItemsFullscreen(true);
+  equal(reloaded.isFullscreen(), true, "re-enters fullscreen after reload");
+  equal(reloaded.getReplaceCalls(), 0, "avoids redundant history updates on reload");
+  equal(
+    reloaded.editorRecordUrl("boq-2", true),
+    "boq-editor.html?id=boq-2&fullscreen=1",
+    "keeps fullscreen param when saving a BOQ in fullscreen",
+  );
+  equal(
+    reloaded.editorRecordUrl("boq-2", false),
+    "boq-editor.html?id=boq-2",
+    "omits fullscreen param when saving in normal editor mode",
+  );
+
+  const mobileReload = createFullscreenHarness({
+    width: 767,
+    href: "https://example.test/boq-editor.html?id=boq-1&fullscreen=1",
+  });
+  mobileReload.setItemsFullscreen(true);
+  equal(mobileReload.isFullscreen(), false, "keeps mobile out of fullscreen on reload");
+  equal(
+    mobileReload.getHref(),
+    "https://example.test/boq-editor.html?id=boq-1",
+    "strips fullscreen param when reloading below mobile breakpoint",
+  );
 });
 
 Deno.test("blocks fullscreen below the mobile breakpoint", () => {
@@ -162,11 +231,6 @@ Deno.test("renders fullscreen Back kicker, panel enter toggle, and divided summa
   );
   assertIncludes(
     editorHtml,
-    "data-editor-back-separator",
-    "BOQ Editor header must mark the back separator so fullscreen can hide it",
-  );
-  assertIncludes(
-    editorHtml,
     'class="link text-sm editor-fullscreen-back"\n                  type="button"\n                  data-exit-fullscreen',
     "BOQ Editor kicker must expose a Back button for exiting fullscreen",
   );
@@ -176,6 +240,11 @@ Deno.test("renders fullscreen Back kicker, panel enter toggle, and divided summa
   ) {
     throw new Error("fullscreen Back kicker must be first in the editor kicker");
   }
+  assertIncludes(
+    editorHtml,
+    '>← BOQs</a><span\n                  class="subtle"\n                >/</span>',
+    "BOQ Editor kicker must keep the slash separator visible between Back and BOQ number",
+  );
   if (
     editorHtml.includes("data-fullscreen-close-divider") ||
     editorHtml.includes("editor-fullscreen-close")
@@ -228,13 +297,85 @@ Deno.test("renders fullscreen Back kicker, panel enter toggle, and divided summa
   equal(
     saveStateCount,
     1,
-    "Save state must live solely in the shared BOQ Editor header",
+    "Detailed BOQ save state must remain solely in the shared BOQ Editor header",
+  );
+  assertIncludes(
+    editorHtml,
+    'class="badge"\n                      data-boq-items-save-state\n                    >Not saved yet</span>',
+    "BOQ Items panel header must show a concise save status badge beside the fullscreen toggle",
+  );
+  if (editorHtml.includes("Enter adds a custom item")) {
+    throw new Error("BOQ Items panel header must replace the Enter keyboard hint with save status");
+  }
+  assertIncludes(
+    responsiveCss,
+    ".boq-items-panel .panel-header,\n  .supporting-materials-panel .panel-header {\n    align-items: flex-start;\n    flex-wrap: wrap;\n  }",
+    "mobile BOQ Items header must wrap its save status badge cleanly like Supporting Materials",
   );
   assertIncludes(
     utilitiesCss,
     ".icon-button.desktop-only {\n  display: inline-grid;\n}",
     "desktop-only icon button must preserve inline-grid layout above mobile breakpoint",
   );
+});
+
+Deno.test("updates BOQ Items concise save status badge across editor states", () => {
+  const updateItemsSaveStateSource = boqSource.match(
+    /function updateItemsSaveState\(\) \{[\s\S]*?\n  \}/,
+  )?.[0];
+  if (!updateItemsSaveStateSource) {
+    throw new Error("updateItemsSaveState function missing in js/boq.js");
+  }
+  const badge = { textContent: "Not saved yet" };
+  let dirty = false;
+  let currentRecord = null;
+  let locked = false;
+  const runUpdate = new Function(
+    "document",
+    "getDirty",
+    "getRecord",
+    "isIssuedLocked",
+    `return () => {
+      const dirty = getDirty();
+      const currentRecord = getRecord();
+      ${updateItemsSaveStateSource}
+      updateItemsSaveState();
+    };`,
+  )(
+    {
+      querySelector: (selector) =>
+        selector === "[data-boq-items-save-state]" ? badge : null,
+    },
+    () => dirty,
+    () => currentRecord,
+    () => locked,
+  );
+
+  runUpdate();
+  equal(badge.textContent, "Not saved yet", "new unsaved BOQ shows Not saved yet");
+
+  dirty = true;
+  runUpdate();
+  equal(badge.textContent, "Unsaved changes", "edited new BOQ shows Unsaved changes");
+
+  currentRecord = { id: "boq-1", status: "Draft", workingRevision: null };
+  dirty = false;
+  runUpdate();
+  equal(badge.textContent, "All changes saved", "saved Draft shows All changes saved");
+
+  dirty = true;
+  runUpdate();
+  equal(badge.textContent, "Unsaved changes", "edited Draft shows Unsaved changes");
+
+  currentRecord = { id: "boq-1", status: "Issued", workingRevision: 1 };
+  dirty = false;
+  runUpdate();
+  equal(badge.textContent, "All changes saved", "saved revision draft shows All changes saved");
+
+  locked = true;
+  dirty = true;
+  runUpdate();
+  equal(badge.textContent, "Locked", "issued or won locked BOQ shows Locked");
 });
 
 Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column widths cleanly", () => {
@@ -250,8 +391,13 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
   );
   assertIncludes(
     componentsCss,
-    "body.boq-items-fullscreen [data-editor-back],\nbody.boq-items-fullscreen [data-editor-back-separator],\nbody.boq-items-fullscreen [data-toggle-fullscreen] {\n  display: none !important;\n}",
-    "fullscreen must hide the BOQs link, its separator, and the panel enter button",
+    ".editor-fullscreen-back {\n  padding: 0;\n  text-align: left;\n}",
+    "fullscreen Back button must reset default button padding to align with editor header",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen [data-editor-back],\nbody.boq-items-fullscreen [data-toggle-fullscreen] {\n  display: none !important;\n}",
+    "fullscreen must hide the BOQs link and the panel enter button while keeping the kicker separator",
   );
   assertIncludes(
     componentsCss,
@@ -325,8 +471,18 @@ Deno.test("keeps fullscreen ephemeral and coordinates Escape, resize, commission
     /function saveEditorPreferences\(\) \{[\s\S]*?\n  \}/,
   )?.[0] || "";
   if (prefsSource.includes("Fullscreen") || prefsSource.includes("fullscreen")) {
-    throw new Error("fullscreen state must remain ephemeral and not persist across loads");
+    throw new Error("fullscreen state must stay in URL query rather than global editor preferences");
   }
+  assertIncludes(
+    boqSource,
+    "if (hasFullscreenQueryParam()) setItemsFullscreen(true);",
+    "editor initialization must restore fullscreen when reloaded with fullscreen=1",
+  );
+  assertIncludes(
+    boqSource,
+    "editorRecordUrl(record.id, itemsFullscreen)",
+    "saving a BOQ must preserve fullscreen URL state",
+  );
   assertIncludes(
     boqSource,
     'if (document.querySelector(".modal-backdrop:not([hidden])")) return;',
