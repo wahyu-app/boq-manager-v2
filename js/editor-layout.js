@@ -5,6 +5,7 @@
   const topbar = document.querySelector(".topbar");
   const header = editor.querySelector(".editor-page-header");
   const itemsPanel = editor.querySelector(".boq-items-panel");
+  const summary = editor.querySelector(".editor-summary");
   const itemsHeader = itemsPanel?.querySelector(".panel-header");
   const toolbar = itemsPanel?.querySelector(".editor-toolbar");
   if (!topbar || !header || !itemsHeader || !toolbar) return;
@@ -49,6 +50,23 @@
     setLayoutProperty("--editor-header-height", headerHeight);
     updateHeaderStickyState();
 
+    const isFullscreen = Boolean(
+      document.body?.classList?.contains("boq-items-fullscreen"),
+    );
+    if (isFullscreen && summary) {
+      const summaryHeight = summary.getBoundingClientRect().height;
+      if (summaryHeight > 0) {
+        setLayoutProperty("--editor-fullscreen-footer-height", summaryHeight);
+        document.body?.style?.setProperty(
+          "--editor-fullscreen-footer-height",
+          `${summaryHeight}px`,
+        );
+      }
+    } else {
+      editor.style.removeProperty("--editor-fullscreen-footer-height");
+      document.body?.style?.removeProperty("--editor-fullscreen-footer-height");
+    }
+
     if (window.innerWidth < 992) {
       editor.style.removeProperty("--editor-summary-max-height");
     }
@@ -89,9 +107,9 @@
 
   if (window.ResizeObserver) {
     const observer = new window.ResizeObserver(scheduleEditorLayout);
-    [topbar, header, itemsHeader, toolbar].forEach((element) =>
-      observer.observe(element)
-    );
+    [topbar, header, itemsHeader, toolbar, summary]
+      .filter(Boolean)
+      .forEach((element) => observer.observe(element));
   }
   window.addEventListener("resize", scheduleEditorLayout, { passive: true });
   window.addEventListener("scroll", scheduleHeaderStickyState, { passive: true });

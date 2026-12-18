@@ -51,14 +51,22 @@
   }
 }
 
-@media (min-width: 1200px) and (max-width: 1359px) {
-  .fullscreen-summary-item {
-    padding: 10px 14px;
+@media (min-width: 992px) and (max-width: 1359px) {
+  body.boq-items-fullscreen .summary-row {
+    padding: 12px 14px;
   }
 
-  .fullscreen-summary-total {
-    min-width: 186px;
-    padding: 10px 16px;
+  body.boq-items-fullscreen .summary-input-wrap {
+    width: 116px;
+  }
+
+  body.boq-items-fullscreen .summary-total {
+    min-width: 216px;
+    padding: 12px 16px;
+  }
+
+  body.boq-items-fullscreen .summary-total strong {
+    font-size: 22px;
   }
 }
 
@@ -377,45 +385,51 @@
     overscroll-behavior-inline: contain;
   }
 
-  .boq-items-panel.is-fullscreen > .boq-items-fullscreen-footer {
+  body.boq-items-fullscreen .summary-card {
     flex-direction: column;
   }
 
-  .fullscreen-summary-metrics {
+  body.boq-items-fullscreen .summary-list {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .fullscreen-summary-item {
-    padding: 8px 12px;
+  body.boq-items-fullscreen .summary-row {
+    padding: 10px 12px;
   }
 
-  .fullscreen-summary-item[data-tax-summary-row] {
+  body.boq-items-fullscreen .summary-row[data-tax-summary-row] {
+    grid-column: span 2;
     border-top: 1px solid var(--color-border);
   }
 
-  .fullscreen-summary-item:nth-child(5) {
+  body.boq-items-fullscreen .summary-row:nth-child(5) {
     border-left: 0;
   }
 
-  .fullscreen-summary-total {
+  body.boq-items-fullscreen .summary-input-wrap {
+    width: 100%;
+    max-width: 136px;
+  }
+
+  body.boq-items-fullscreen .summary-total {
     display: flex;
     min-width: 0;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 14px;
+    padding: 12px 16px;
     border-top: 1px solid var(--color-border);
     border-left: 0;
   }
 
-  .fullscreen-summary-total > strong .currency-accounting {
-    width: auto;
+  body.boq-items-fullscreen .summary-total strong {
+    margin-top: 0;
+    font-size: 22px;
   }
 
-  body.boq-items-fullscreen .toast-region {
-    right: 40px;
-    bottom: 148px;
+  body.boq-items-fullscreen .summary-total strong .currency-accounting {
+    width: auto;
   }
 }
 

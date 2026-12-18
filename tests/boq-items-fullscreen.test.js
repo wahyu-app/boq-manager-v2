@@ -277,21 +277,24 @@ Deno.test("renders fullscreen Back kicker, panel enter toggle, and divided summa
     "M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6",
     "enter fullscreen icon must use the two outward diagonal arrows",
   );
+  if (
+    editorHtml.includes("boq-items-fullscreen-footer") ||
+    editorHtml.includes("fullscreen-summary-")
+  ) {
+    throw new Error(
+      "fullscreen must reuse the standalone .editor-summary .summary-card instead of duplicating footer markup",
+    );
+  }
   assertIncludes(
     editorHtml,
-    'class="boq-items-fullscreen-footer"',
-    "fullscreen mode must render a divided summary strip footer",
-  );
-  assertIncludes(
-    editorHtml,
-    '</div>\n                  <div class="fullscreen-summary-total" aria-live="polite">',
-    "Grand total / Total selling block must sit beside .fullscreen-summary-metrics",
+    '<aside class="editor-summary" aria-label="BOQ financial summary">',
+    "standalone Financial Summary card must remain available for fullscreen positioning",
   );
   const commissionCount = editorHtml.split("data-commission\n").length - 1;
   equal(
     commissionCount,
-    2,
-    "Commission input must exist in both Financial Summary and fullscreen footer",
+    1,
+    "Commission input must exist once inside the shared Financial Summary card",
   );
   const saveStateCount = editorHtml.split("data-save-state").length - 1;
   equal(
@@ -381,13 +384,13 @@ Deno.test("updates BOQ Items concise save status badge across editor states", ()
 Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column widths cleanly", () => {
   assertIncludes(
     componentsCss,
-    "body.boq-items-fullscreen::before {\n  position: fixed;\n  z-index: 64;\n  inset: 0;\n  background: var(--color-bg);\n  content: \"\";\n}",
-    "fullscreen must paint a solid canvas backdrop above the shell and below the panel",
+    "body.boq-items-fullscreen {\n  --editor-fullscreen-inset: var(--space-6);",
+    "fullscreen must define a uniform 24px viewport inset on the body",
   );
   assertIncludes(
     componentsCss,
-    "body.boq-items-fullscreen [data-boq-editor] {\n  --editor-fullscreen-inset: var(--space-6);\n}",
-    "fullscreen must define a uniform 24px viewport inset on the editor",
+    "body.boq-items-fullscreen::before {\n  position: fixed;\n  z-index: 64;\n  inset: 0;\n  background: var(--color-bg);\n  content: \"\";\n}",
+    "fullscreen must paint a solid canvas backdrop above the shell and below the panel",
   );
   assertIncludes(
     componentsCss,
@@ -406,43 +409,48 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
   );
   assertIncludes(
     componentsCss,
-    ".boq-items-panel.is-fullscreen {\n  position: fixed;\n  z-index: 65;\n  top: calc(\n    var(--editor-fullscreen-inset) + var(--editor-header-height) +\n      var(--space-4)\n  );",
-    "fullscreen panel must sit 16px below the measured editor header height",
+    ".boq-items-panel.is-fullscreen {\n  position: fixed;\n  z-index: 65;\n  top: calc(\n    var(--editor-fullscreen-inset) + var(--editor-header-height) +\n      var(--space-4)\n  );\n  right: var(--editor-fullscreen-inset);\n  bottom: calc(\n    var(--editor-fullscreen-inset) +\n      var(--editor-fullscreen-footer-height, 78px) + var(--space-4)\n  );",
+    "fullscreen panel must sit 16px below the header and 16px above the separate Financial Summary footer card",
   );
   assertIncludes(
     componentsCss,
-    ".boq-items-fullscreen-footer {\n  display: none;\n  flex: 0 0 auto;\n  align-items: stretch;\n  justify-content: space-between;\n  border-top: 1px solid var(--color-border);\n  background: var(--color-surface);\n}",
-    "fullscreen summary footer must use a clean surface background matching summary cards",
+    "body.boq-items-fullscreen .editor-summary {\n  position: fixed;\n  z-index: 65;\n  top: auto;\n  right: var(--editor-fullscreen-inset);\n  bottom: var(--editor-fullscreen-inset);\n  left: var(--editor-fullscreen-inset);",
+    "Financial Summary must render as a separate fixed card at the bottom of fullscreen",
   );
   assertIncludes(
     componentsCss,
-    ".fullscreen-summary-item + .fullscreen-summary-item {\n  border-left: 1px solid var(--color-border);\n}",
+    "body.boq-items-fullscreen .summary-card-header,\nbody.boq-items-fullscreen .summary-meta,\nbody.boq-items-fullscreen .summary-actions {\n  display: none;\n}",
+    "fullscreen Financial Summary card must omit header, footnote, and export buttons",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen .summary-card {\n  display: flex;\n  align-items: stretch;\n  justify-content: space-between;\n}",
+    "fullscreen Financial Summary card must place metrics on the left and total block on the right",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen .summary-row + .summary-row {\n  border-left: 1px solid var(--color-border);\n}",
     "summary metrics must be separated by subtle vertical dividers",
   );
   assertIncludes(
     componentsCss,
-    ".fullscreen-summary-total {\n  display: grid;\n  flex: 0 0 auto;\n  min-width: 210px;\n  align-content: center;\n  gap: 3px;\n  padding: 10px 20px;\n  border-left: 1px solid var(--color-border);\n  background: var(--color-primary-soft);\n}",
-    "Total selling / Grand total must form a full-height primary-soft block on the right",
+    "body.boq-items-fullscreen .summary-total {\n  display: grid;\n  flex: 0 0 auto;\n  min-width: 240px;\n  align-content: center;\n  margin: 0;\n  padding: 12px 20px;\n  border-top: 0;\n  border-left: 1px solid var(--color-border);\n}",
+    "Total selling / Grand total must preserve Financial Summary primary-soft styling on the right",
   );
   assertIncludes(
     componentsCss,
-    "body.boq-items-fullscreen .toast-region {\n  right: 40px;\n  bottom: 98px;\n}",
-    "toasts must remain clear of the inset fullscreen summary footer",
-  );
-  assertIncludes(
-    componentsCss,
-    ".summary-input-wrap.fullscreen-commission-wrap {",
-    "fullscreen commission input must override base summary-input-wrap sizing",
+    "body.boq-items-fullscreen .toast-region {\n  right: 40px;\n  bottom: calc(\n    var(--editor-fullscreen-inset) +\n      var(--editor-fullscreen-footer-height, 78px) + var(--space-4) + 12px\n  );\n}",
+    "toasts must dynamically clear the separate Financial Summary footer card",
   );
   assertIncludes(
     responsiveCss,
-    ".boq-items-panel.is-fullscreen > .boq-items-fullscreen-footer {\n    flex-direction: column;\n  }",
-    "tablet fullscreen summary footer must stack cleanly below 992px",
+    "body.boq-items-fullscreen .summary-card {\n    flex-direction: column;\n  }",
+    "tablet fullscreen Financial Summary card must stack cleanly below 992px",
   );
   assertIncludes(
     responsiveCss,
-    "body.boq-items-fullscreen .toast-region {\n    right: 40px;\n    bottom: 148px;\n  }",
-    "tablet fullscreen toasts must clear the wrapped footer and 24px inset",
+    "body.boq-items-fullscreen .summary-list {\n    display: grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n  }",
+    "tablet fullscreen Financial Summary metrics must use a 4-column grid",
   );
   assertIncludes(
     responsiveCss,
@@ -462,7 +470,137 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
   assertIncludes(
     editorLayoutSource,
     'document.addEventListener("boq:fullscreen-changed", scheduleEditorLayout);',
-    "editor layout must re-measure header height immediately on fullscreen transitions",
+    "editor layout must re-measure header and footer heights immediately on fullscreen transitions",
+  );
+});
+
+Deno.test("measures separate fullscreen Financial Summary footer height dynamically", () => {
+  const editorProps = new Map();
+  const bodyProps = new Map();
+  const bodyClasses = new Set();
+  const frames = [];
+  const docEvents = new Map();
+  const observed = [];
+  let resizeCb = null;
+  const topbar = { height: 56, top: 0 };
+  const header = {
+    height: 90,
+    top: 24,
+    classList: { toggle: () => {} },
+  };
+  const itemsHeader = { height: 52 };
+  const toolbar = { height: 56 };
+  const summary = { height: 78 };
+  for (const el of [topbar, header, itemsHeader, toolbar, summary]) {
+    el.getBoundingClientRect = () => ({
+      height: el.height,
+      top: el.top || 0,
+      bottom: (el.top || 0) + el.height,
+    });
+  }
+  const itemsPanel = {
+    querySelector: (selector) =>
+      selector === ".panel-header" ? itemsHeader : toolbar,
+  };
+  const editorNodes = new Map([
+    [".editor-page-header", header],
+    [".boq-items-panel", itemsPanel],
+    [".editor-summary", summary],
+  ]);
+  const editor = {
+    querySelector: (selector) => editorNodes.get(selector),
+    style: {
+      getPropertyValue: (name) => editorProps.get(name) || "",
+      setProperty: (name, value) => editorProps.set(name, value),
+      removeProperty: (name) => editorProps.delete(name),
+    },
+  };
+  const doc = {
+    body: {
+      classList: {
+        contains: (name) => bodyClasses.has(name),
+      },
+      style: {
+        setProperty: (name, value) => bodyProps.set(name, value),
+        removeProperty: (name) => bodyProps.delete(name),
+      },
+    },
+    querySelector: (selector) => selector === ".topbar" ? topbar : editor,
+    addEventListener: (name, cb) => docEvents.set(name, cb),
+  };
+  const win = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    scrollY: 0,
+    requestAnimationFrame: (cb) => {
+      frames.push(cb);
+      return frames.length;
+    },
+    addEventListener: () => {},
+    visualViewport: { height: 900, addEventListener: () => {} },
+    getComputedStyle: () => ({
+      paddingBottom: "48px",
+      borderTopWidth: "1px",
+      borderBottomWidth: "1px",
+      getPropertyValue: () => "18px",
+    }),
+    ResizeObserver: class {
+      constructor(cb) {
+        resizeCb = cb;
+      }
+      observe(el) {
+        observed.push(el);
+      }
+    },
+  };
+  new Function("window", "document", editorLayoutSource)(win, doc);
+  const flush = () => {
+    while (frames.length) frames.shift()();
+  };
+
+  flush();
+  equal(observed.includes(summary), true, "observes .editor-summary for height changes");
+  equal(
+    editorProps.has("--editor-fullscreen-footer-height"),
+    false,
+    "omits fullscreen footer height outside fullscreen",
+  );
+
+  bodyClasses.add("boq-items-fullscreen");
+  docEvents.get("boq:fullscreen-changed")();
+  flush();
+  equal(
+    editorProps.get("--editor-fullscreen-footer-height"),
+    "78px",
+    "measures fullscreen Financial Summary height on editor",
+  );
+  equal(
+    bodyProps.get("--editor-fullscreen-footer-height"),
+    "78px",
+    "exposes fullscreen Financial Summary height on body for toast clearance",
+  );
+
+  summary.height = 136;
+  resizeCb();
+  flush();
+  equal(
+    editorProps.get("--editor-fullscreen-footer-height"),
+    "136px",
+    "updates footer height when tablet or tax rows expand the card",
+  );
+
+  bodyClasses.delete("boq-items-fullscreen");
+  docEvents.get("boq:fullscreen-changed")();
+  flush();
+  equal(
+    editorProps.has("--editor-fullscreen-footer-height"),
+    false,
+    "clears fullscreen footer height when exiting fullscreen",
+  );
+  equal(
+    bodyProps.has("--editor-fullscreen-footer-height"),
+    false,
+    "clears body footer height token when exiting fullscreen",
   );
 });
 
