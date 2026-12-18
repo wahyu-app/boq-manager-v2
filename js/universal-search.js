@@ -269,8 +269,17 @@
     }
   });
 
-  openButton?.addEventListener("click", () => {
+  function closeNavigationDrawer() {
+    if (!document.body.classList.contains("nav-open")) return;
     document.body.classList.remove("nav-open");
+    document.querySelector("[data-nav-open]")?.setAttribute(
+      "aria-expanded",
+      "false",
+    );
+  }
+
+  openButton?.addEventListener("click", () => {
+    closeNavigationDrawer();
     document.body.classList.add("universal-search-open");
     window.requestAnimationFrame(() => input.focus());
   });
@@ -294,6 +303,7 @@
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       if (document.body.classList.contains("auth-pending")) return;
       event.preventDefault();
+      closeNavigationDrawer();
       if (window.matchMedia("(max-width: 991px)").matches) {
         document.body.classList.add("universal-search-open");
       }

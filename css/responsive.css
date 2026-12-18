@@ -385,6 +385,15 @@
     overscroll-behavior-inline: contain;
   }
 
+  body.boq-items-fullscreen .universal-search {
+    padding-inline: var(--editor-fullscreen-inset);
+  }
+
+  body.boq-items-fullscreen .universal-search-results {
+    right: var(--editor-fullscreen-inset);
+    left: var(--editor-fullscreen-inset);
+  }
+
   body.boq-items-fullscreen .summary-card {
     flex-direction: column;
   }

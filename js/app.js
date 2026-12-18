@@ -491,7 +491,12 @@
 
   window.addEventListener("resize", () => {
     closeMenus();
-    if (window.innerWidth > 991) setNavigation(false);
+    if (
+      window.innerWidth > 991 &&
+      !document.body.classList.contains("boq-items-fullscreen")
+    ) {
+      setNavigation(false);
+    }
   });
 
   window.BOQApp = { showToast };

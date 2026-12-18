@@ -4,6 +4,12 @@ const editorHtml = await Deno.readTextFile(
 const boqSource = await Deno.readTextFile(
   new URL("../js/boq.js", import.meta.url),
 );
+const appSource = await Deno.readTextFile(
+  new URL("../js/app.js", import.meta.url),
+);
+const universalSearchSource = await Deno.readTextFile(
+  new URL("../js/universal-search.js", import.meta.url),
+);
 const editorLayoutSource = await Deno.readTextFile(
   new URL("../js/editor-layout.js", import.meta.url),
 );
@@ -78,13 +84,21 @@ function createFullscreenHarness({
       },
     },
   };
+  const navTriggerAttrs = new Map();
+  const navTrigger = {
+    setAttribute: (name, value) => navTriggerAttrs.set(name, value),
+  };
   const document = {
     body: {
       classList: {
+        contains: (name) => bodyClasses.has(name),
+        remove: (name) => bodyClasses.delete(name),
         toggle: (name, enabled) =>
           enabled ? bodyClasses.add(name) : bodyClasses.delete(name),
       },
     },
+    querySelector: (selector) =>
+      selector === "[data-nav-open]" ? navTrigger : null,
     dispatchEvent: (event) => dispatchedEvents.push(event),
   };
   const runner = new Function(
@@ -125,6 +139,7 @@ function createFullscreenHarness({
     panelClasses,
     bodyClasses,
     toggleAttrs,
+    navTriggerAttrs,
     fullscreenBackButton,
     dispatchedEvents,
     getHref: () => currentUrl.href,
@@ -157,6 +172,7 @@ Deno.test("toggles BOQ Items fullscreen state, header Back kicker, layout event,
   equal(harness.getClosedMenus(), 1, "closes open menus on enter");
   equal(harness.getStickyCalls(), 1, "refreshes sticky column boundary");
 
+  harness.bodyClasses.add("nav-open");
   harness.setItemsFullscreen(false, { restoreFocus: true });
   equal(harness.isFullscreen(), false, "exits fullscreen");
   equal(harness.panelClasses.has("is-fullscreen"), false, "clears panel class");
@@ -164,6 +180,16 @@ Deno.test("toggles BOQ Items fullscreen state, header Back kicker, layout event,
     harness.bodyClasses.has("boq-items-fullscreen"),
     false,
     "unlocks background page scroll",
+  );
+  equal(
+    harness.bodyClasses.has("nav-open"),
+    false,
+    "closes fullscreen navigation drawer when exiting fullscreen",
+  );
+  equal(
+    harness.navTriggerAttrs.get("aria-expanded"),
+    "false",
+    "resets hamburger aria-expanded when exiting fullscreen",
   );
   equal(harness.toggleAttrs.get("aria-pressed"), "false", "button reports inactive");
   equal(harness.fullscreenBackButton.hidden, true, "hides header Back kicker");
@@ -404,13 +430,38 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
   );
   assertIncludes(
     componentsCss,
-    "body.boq-items-fullscreen .editor-page-header {\n  position: fixed;\n  z-index: 66;\n  top: var(--editor-fullscreen-inset);",
-    "editor header must remain fixed above the fullscreen items panel inside the 24px inset",
+    "body.boq-items-fullscreen .topbar {\n  position: fixed;\n  z-index: 68;\n  top: 0;\n  right: 0;\n  left: 0;\n  padding: 0 var(--editor-fullscreen-inset);\n}",
+    "application topbar must stay fixed across the viewport above the fullscreen header and panels",
   );
   assertIncludes(
     componentsCss,
-    ".boq-items-panel.is-fullscreen {\n  position: fixed;\n  z-index: 65;\n  top: calc(\n    var(--editor-fullscreen-inset) + var(--editor-header-height) +\n      var(--space-4)\n  );\n  right: var(--editor-fullscreen-inset);\n  bottom: calc(\n    var(--editor-fullscreen-inset) +\n      var(--editor-fullscreen-footer-height, 78px) + var(--space-4)\n  );",
-    "fullscreen panel must sit 16px below the header and 16px above the separate Financial Summary footer card",
+    "body.boq-items-fullscreen .mobile-nav-trigger {\n  display: inline-grid;\n}",
+    "fullscreen topbar must always display the hamburger menu button across desktop and tablet",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen .sidebar-overlay {\n  position: fixed;\n  z-index: 74;\n  inset: 0;\n  display: block;",
+    "fullscreen navigation overlay must cover the topbar and panels when opened",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen .sidebar {\n  z-index: 75;\n  visibility: hidden;\n  pointer-events: none;\n  overscroll-behavior: contain;\n  box-shadow: var(--shadow-modal);\n  transform: translateX(-105%);",
+    "fullscreen sidebar must remain off-screen and non-interactive until opened via the hamburger button",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen.nav-open .sidebar {\n  visibility: visible;\n  pointer-events: auto;\n  transform: translateX(0);",
+    "opening the fullscreen hamburger menu must slide the sidebar cleanly above fullscreen",
+  );
+  assertIncludes(
+    componentsCss,
+    "body.boq-items-fullscreen .editor-page-header {\n  position: fixed;\n  z-index: 66;\n  top: calc(var(--editor-topbar-height) + var(--space-4));",
+    "editor header must remain fixed 16px below the topbar inside the 24px inset",
+  );
+  assertIncludes(
+    componentsCss,
+    ".boq-items-panel.is-fullscreen {\n  position: fixed;\n  z-index: 65;\n  top: calc(\n    var(--editor-topbar-height) + var(--space-4) +\n      var(--editor-header-height) + var(--space-4)\n  );\n  right: var(--editor-fullscreen-inset);\n  bottom: calc(\n    var(--editor-fullscreen-inset) +\n      var(--editor-fullscreen-footer-height, 78px) + var(--space-4)\n  );",
+    "fullscreen panel must sit 16px below the topbar-offset header and 16px above the separate Financial Summary footer card",
   );
   assertIncludes(
     componentsCss,
@@ -451,6 +502,26 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
     componentsCss,
     "body.boq-items-fullscreen .toast-region {\n  right: 40px;\n  bottom: calc(\n    var(--editor-fullscreen-inset) +\n      var(--editor-fullscreen-footer-height, 78px) + var(--space-4) + 12px\n  );\n}",
     "toasts must dynamically clear the separate Financial Summary footer card",
+  );
+  if (responsiveCss.includes("body.boq-items-fullscreen .mobile-nav-trigger")) {
+    throw new Error(
+      "desktop responsive rules must not hide the fullscreen hamburger menu trigger",
+    );
+  }
+  assertIncludes(
+    appSource,
+    'window.innerWidth > 991 &&\n      !document.body.classList.contains("boq-items-fullscreen")',
+    "resizing desktop windows must not force-close an open fullscreen navigation drawer",
+  );
+  assertIncludes(
+    universalSearchSource,
+    "function closeNavigationDrawer() {",
+    "opening universal search via Cmd/Ctrl+K must close an open fullscreen navigation drawer",
+  );
+  assertIncludes(
+    responsiveCss,
+    "body.boq-items-fullscreen .universal-search {\n    padding-inline: var(--editor-fullscreen-inset);\n  }\n\n  body.boq-items-fullscreen .universal-search-results {\n    right: var(--editor-fullscreen-inset);\n    left: var(--editor-fullscreen-inset);\n  }",
+    "tablet fullscreen universal search panel and results must align with the 24px fullscreen inset",
   );
   assertIncludes(
     responsiveCss,
@@ -638,13 +709,13 @@ Deno.test("keeps fullscreen ephemeral and coordinates Escape, resize, commission
   );
   assertIncludes(
     boqSource,
-    'const openMenu = editor.querySelector(".dropdown-menu:not([hidden])");',
-    "Escape must close open header or row menus before exiting fullscreen",
+    'const openMenu = document.querySelector(".dropdown-menu:not([hidden])");',
+    "Escape must close open topbar, header, or row menus before exiting fullscreen",
   );
   assertIncludes(
     boqSource,
-    "}, { capture: true });",
-    "Escape listener must inspect open modals during capture phase before modal.js hides them",
+    "handleFullscreenEscape(event);\n  }, { capture: true });",
+    "Escape listener must run fullscreen Escape priority during capture phase before modal.js hides modals",
   );
   assertIncludes(
     boqSource,
@@ -666,4 +737,148 @@ Deno.test("keeps fullscreen ephemeral and coordinates Escape, resize, commission
     "commissionInputs.forEach((input) => input.disabled = locked);",
     "locked BOQs must disable both Commission inputs",
   );
+});
+
+Deno.test("prioritizes modals, tablet drawer, universal search, and menus over exiting fullscreen on Escape", () => {
+  const escapeHelperSource = boqSource.match(
+    /function handleFullscreenEscape\(event\) \{[\s\S]*?\n  \}/,
+  )?.[0];
+  if (!escapeHelperSource) {
+    throw new Error("handleFullscreenEscape helper missing in js/boq.js");
+  }
+
+  let modalOpen = false;
+  let openMenu = null;
+  let openSearchResults = null;
+  let closeSearchClicks = 0;
+  let closedMenus = 0;
+  let exitCalls = 0;
+  let navTriggerFocused = false;
+  let menuTriggerFocused = false;
+  let activeBlurred = false;
+  const bodyClasses = new Set();
+  const navAttrs = new Map();
+  const searchInputAttrs = new Map([
+    ["aria-expanded", "true"],
+    ["aria-activedescendant", "universal-search-result-0"],
+  ]);
+  const navTrigger = {
+    setAttribute: (name, value) => navAttrs.set(name, value),
+    focus: () => {
+      navTriggerFocused = true;
+    },
+  };
+  const searchInput = {
+    setAttribute: (name, value) => searchInputAttrs.set(name, value),
+    removeAttribute: (name) => searchInputAttrs.delete(name),
+  };
+  const searchClose = {
+    click: () => {
+      closeSearchClicks += 1;
+      bodyClasses.delete("universal-search-open");
+    },
+  };
+  const menuTrigger = {
+    focus: () => {
+      menuTriggerFocused = true;
+    },
+  };
+  const activeResultLink = {
+    blur: () => {
+      activeBlurred = true;
+    },
+  };
+  const doc = {
+    activeElement: null,
+    body: {
+      classList: {
+        contains: (name) => bodyClasses.has(name),
+        remove: (name) => bodyClasses.delete(name),
+      },
+    },
+    querySelector: (selector) => {
+      if (selector === ".modal-backdrop:not([hidden])") {
+        return modalOpen ? {} : null;
+      }
+      if (selector === "[data-nav-open]") return navTrigger;
+      if (selector === "[data-universal-search-input]") return searchInput;
+      if (selector === "[data-universal-search-close]") return searchClose;
+      if (selector === "[data-universal-search-results]:not([hidden])") {
+        return openSearchResults;
+      }
+      if (selector === ".dropdown-menu:not([hidden])") return openMenu;
+      return null;
+    },
+  };
+  const handleEscape = new Function(
+    "document",
+    "itemsFullscreen",
+    "closeEditorMenus",
+    "setItemsFullscreen",
+    `${escapeHelperSource}
+     return handleFullscreenEscape;`,
+  )(
+    doc,
+    true,
+    () => {
+      closedMenus += 1;
+      openMenu = null;
+    },
+    (enabled, options) => {
+      if (!enabled && options?.restoreFocus) exitCalls += 1;
+    },
+  );
+  const dispatchEscape = () => {
+    let prevented = false;
+    handleEscape({
+      key: "Escape",
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    return prevented;
+  };
+
+  modalOpen = true;
+  equal(dispatchEscape(), false, "open modal handles Escape itself");
+  equal(exitCalls, 0, "open modal keeps fullscreen active");
+  modalOpen = false;
+
+  bodyClasses.add("nav-open");
+  equal(dispatchEscape(), true, "open tablet nav drawer consumes Escape");
+  equal(bodyClasses.has("nav-open"), false, "closes tablet nav drawer");
+  equal(navAttrs.get("aria-expanded"), "false", "resets nav trigger aria-expanded");
+  equal(navTriggerFocused, true, "restores focus to tablet nav trigger");
+  equal(exitCalls, 0, "closing drawer keeps fullscreen active");
+
+  doc.activeElement = searchInput;
+  equal(dispatchEscape(), false, "focused search input lets universal-search.js handle Escape");
+  equal(exitCalls, 0, "focused search input keeps fullscreen active");
+  doc.activeElement = null;
+
+  bodyClasses.add("universal-search-open");
+  equal(dispatchEscape(), true, "open tablet search panel consumes Escape");
+  equal(closeSearchClicks, 1, "triggers tablet search close control");
+  equal(bodyClasses.has("universal-search-open"), false, "closes tablet search panel");
+  equal(exitCalls, 0, "closing tablet search keeps fullscreen active");
+
+  openSearchResults = { hidden: false };
+  doc.activeElement = activeResultLink;
+  equal(dispatchEscape(), true, "open desktop search results consume Escape");
+  equal(openSearchResults.hidden, true, "hides desktop search results");
+  equal(searchInputAttrs.get("aria-expanded"), "false", "resets search aria-expanded");
+  equal(searchInputAttrs.has("aria-activedescendant"), false, "clears search aria-activedescendant");
+  equal(activeBlurred, true, "blurs active result without reopening results on input focus");
+  equal(exitCalls, 0, "closing search results keeps fullscreen active");
+  openSearchResults = null;
+  doc.activeElement = null;
+
+  openMenu = { previousElementSibling: menuTrigger };
+  equal(dispatchEscape(), true, "open topbar or editor dropdown consumes Escape");
+  equal(closedMenus, 1, "closes open dropdown menu");
+  equal(menuTriggerFocused, true, "restores focus to dropdown trigger");
+  equal(exitCalls, 0, "closing menu keeps fullscreen active");
+
+  equal(dispatchEscape(), true, "plain Escape exits fullscreen");
+  equal(exitCalls, 1, "exits fullscreen with restoreFocus once transient UI is closed");
 });

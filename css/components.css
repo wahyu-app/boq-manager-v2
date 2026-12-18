@@ -480,10 +480,56 @@ body.boq-items-fullscreen [data-toggle-fullscreen] {
   display: none !important;
 }
 
+body.boq-items-fullscreen .topbar {
+  position: fixed;
+  z-index: 68;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 0 var(--editor-fullscreen-inset);
+}
+
+body.boq-items-fullscreen .mobile-nav-trigger {
+  display: inline-grid;
+}
+
+body.boq-items-fullscreen .sidebar-overlay {
+  position: fixed;
+  z-index: 74;
+  inset: 0;
+  display: block;
+  background: rgba(13, 19, 26, 0.46);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+body.boq-items-fullscreen.nav-open .sidebar-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.boq-items-fullscreen .sidebar {
+  z-index: 75;
+  visibility: hidden;
+  pointer-events: none;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow-modal);
+  transform: translateX(-105%);
+  transition: transform 180ms ease, visibility 0s linear 180ms;
+}
+
+body.boq-items-fullscreen.nav-open .sidebar {
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition: transform 180ms ease, visibility 0s linear 0s;
+}
+
 body.boq-items-fullscreen .editor-page-header {
   position: fixed;
   z-index: 66;
-  top: var(--editor-fullscreen-inset);
+  top: calc(var(--editor-topbar-height) + var(--space-4));
   right: var(--editor-fullscreen-inset);
   left: var(--editor-fullscreen-inset);
   margin: 0;
@@ -495,8 +541,8 @@ body.boq-items-fullscreen .editor-page-header {
   position: fixed;
   z-index: 65;
   top: calc(
-    var(--editor-fullscreen-inset) + var(--editor-header-height) +
-      var(--space-4)
+    var(--editor-topbar-height) + var(--space-4) +
+      var(--editor-header-height) + var(--space-4)
   );
   right: var(--editor-fullscreen-inset);
   bottom: calc(
