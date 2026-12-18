@@ -28,6 +28,7 @@
     formatDate,
     formatDateTime,
     matchesSearchQuery,
+    calculateTooltipPlacement,
     reorderItemsWithinCategory,
     reorderValues,
   } = window.BOQUtils;
@@ -914,6 +915,7 @@
     updateSummary();
     applyEditorMode();
     updateStickyColumnsState();
+    hideCellTooltip();
   }
 
   function supportingDragHandle(material) {
@@ -1436,6 +1438,112 @@
       }
     }
     requestAnimationFrame(updateStickyColumnsState);
+  }
+
+  let cellTooltipEl = null;
+  let cellTooltipTarget = null;
+  let cellTooltipPending = null;
+  let cellTooltipTimer = null;
+  const tooltipInputSelector =
+    '[data-item-input][data-field="item"], ' +
+    '[data-item-input][data-field="sku"], ' +
+    '[data-item-input][data-field="category"]';
+
+  function ensureCellTooltip() {
+    if (cellTooltipEl) return cellTooltipEl;
+    cellTooltipEl = document.createElement("div");
+    cellTooltipEl.id = "boq-cell-tooltip";
+    cellTooltipEl.className = "editor-cell-tooltip";
+    cellTooltipEl.setAttribute("role", "tooltip");
+    cellTooltipEl.hidden = true;
+    document.body.appendChild(cellTooltipEl);
+    return cellTooltipEl;
+  }
+
+  function tooltipTargetInput(target) {
+    const cell = target?.closest?.("td");
+    if (!cell || !desktopBody?.contains(cell)) return null;
+    return cell.querySelector(tooltipInputSelector);
+  }
+
+  function isTextInputTruncated(input) {
+    if (!input || activeDrag || document.activeElement === input) return false;
+    const text = String(input.value || "").trim();
+    if (!text || input.clientWidth <= 0) return false;
+    return input.scrollWidth > input.clientWidth + 1;
+  }
+
+  function hideCellTooltip() {
+    if (cellTooltipTimer !== null) {
+      window.clearTimeout(cellTooltipTimer);
+      cellTooltipTimer = null;
+    }
+    cellTooltipPending = null;
+    if (cellTooltipTarget) {
+      cellTooltipTarget.removeAttribute("aria-describedby");
+      cellTooltipTarget = null;
+    }
+    if (cellTooltipEl) {
+      cellTooltipEl.hidden = true;
+      cellTooltipEl.textContent = "";
+    }
+  }
+
+  function showCellTooltip(input) {
+    if (!isTextInputTruncated(input) || !input.isConnected) {
+      hideCellTooltip();
+      return;
+    }
+    const tooltip = ensureCellTooltip();
+    const text = String(input.value || "").trim();
+    if (cellTooltipTarget && cellTooltipTarget !== input) {
+      cellTooltipTarget.removeAttribute("aria-describedby");
+    }
+    cellTooltipTarget = input;
+    cellTooltipPending = null;
+    input.setAttribute("aria-describedby", tooltip.id);
+    tooltip.textContent = text;
+    tooltip.style.left = "0px";
+    tooltip.style.top = "0px";
+    tooltip.hidden = false;
+    const anchorRect = input.getBoundingClientRect();
+    const tooltipRect = tooltip.getBoundingClientRect();
+    const placement = calculateTooltipPlacement(
+      anchorRect,
+      { width: tooltipRect.width, height: tooltipRect.height },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    tooltip.style.left = `${Math.round(placement.left)}px`;
+    tooltip.style.top = `${Math.round(placement.top)}px`;
+  }
+
+  function handleCellTooltipPointerOver(event) {
+    if (event.pointerType === "touch") return;
+    const input = tooltipTargetInput(event.target);
+    if (!input || !isTextInputTruncated(input)) {
+      hideCellTooltip();
+      return;
+    }
+    if (
+      (cellTooltipTarget === input && cellTooltipEl && !cellTooltipEl.hidden) ||
+      cellTooltipPending === input
+    ) {
+      return;
+    }
+    if (cellTooltipTimer !== null) {
+      window.clearTimeout(cellTooltipTimer);
+      cellTooltipTimer = null;
+    }
+    if (cellTooltipEl && !cellTooltipEl.hidden) {
+      showCellTooltip(input);
+      return;
+    }
+    cellTooltipPending = input;
+    cellTooltipTimer = window.setTimeout(() => {
+      cellTooltipTimer = null;
+      cellTooltipPending = null;
+      showCellTooltip(input);
+    }, 180);
   }
 
   function updateCommissionInput() {
@@ -2895,6 +3003,7 @@
     }
   });
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideCellTooltip();
     if (event.key !== "Escape" || !itemsFullscreen) return;
     if (document.querySelector(".modal-backdrop:not([hidden])")) return;
     const openMenu = editor.querySelector(".dropdown-menu:not([hidden])");
@@ -2909,10 +3018,21 @@
     setItemsFullscreen(false, { restoreFocus: true });
   }, { capture: true });
   document.querySelector("[data-catalog-search]")?.addEventListener("input", updateCatalogResults);
+  desktopTableWrap?.addEventListener("pointerover", handleCellTooltipPointerOver);
+  desktopTableWrap?.addEventListener("pointerleave", hideCellTooltip);
+  desktopTableWrap?.addEventListener("pointerdown", hideCellTooltip);
+  desktopTableWrap?.addEventListener("focusin", hideCellTooltip);
+  desktopTableWrap?.addEventListener("input", hideCellTooltip);
   desktopTableWrap?.addEventListener("scroll", updateStickyColumnsState, {
     passive: true,
   });
+  desktopTableWrap?.addEventListener("scroll", hideCellTooltip, {
+    passive: true,
+  });
+  window.addEventListener("scroll", hideCellTooltip, { passive: true });
+  document.addEventListener("boq:fullscreen-changed", hideCellTooltip);
   globalThis.addEventListener("resize", () => {
+    hideCellTooltip();
     if (itemsFullscreen && window.innerWidth < 768) {
       setItemsFullscreen(false);
     }

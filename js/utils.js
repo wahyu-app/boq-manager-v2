@@ -404,6 +404,50 @@
     };
   }
 
+  function calculateTooltipPlacement(
+    anchorRect,
+    tooltipSize,
+    viewport,
+    options = {},
+  ) {
+    const gap = Math.max(0, Number(options.gap ?? 6));
+    const inset = Math.max(0, Number(options.inset ?? 10));
+    const viewportWidth = Math.max(0, Number(viewport?.width || 0));
+    const viewportHeight = Math.max(0, Number(viewport?.height || 0));
+    const maxWidth = Math.max(0, viewportWidth - inset * 2);
+    const tooltipWidth = Math.min(
+      Math.max(0, Number(tooltipSize?.width || 0)),
+      maxWidth,
+    );
+    const tooltipHeight = Math.max(0, Number(tooltipSize?.height || 0));
+    const spaceAbove = Math.max(
+      0,
+      Number(anchorRect?.top || 0) - inset - gap,
+    );
+    const spaceBelow = Math.max(
+      0,
+      viewportHeight - inset - Number(anchorRect?.bottom || 0) - gap,
+    );
+    const opensBelow = tooltipHeight > spaceAbove && spaceBelow > spaceAbove;
+    const desiredLeft = Number(anchorRect?.left || 0);
+    const maximumLeft = Math.max(inset, viewportWidth - inset - tooltipWidth);
+
+    return {
+      left: Math.min(Math.max(inset, desiredLeft), maximumLeft),
+      top: opensBelow
+        ? Math.min(
+          Math.max(inset, Number(anchorRect?.bottom || 0) + gap),
+          Math.max(inset, viewportHeight - inset - tooltipHeight),
+        )
+        : Math.max(
+          inset,
+          Number(anchorRect?.top || 0) - gap - tooltipHeight,
+        ),
+      maxWidth,
+      opensBelow,
+    };
+  }
+
   function reorderItemsWithinCategory(records, itemId, targetId, position) {
     const items = Array.isArray(records) ? records.slice() : [];
     if (!itemId || !targetId || itemId === targetId) {
@@ -467,6 +511,7 @@
     collectUniqueTextValues,
     matchesSearchQuery,
     calculateFloatingMenuPlacement,
+    calculateTooltipPlacement,
     reorderItemsWithinCategory,
     reorderValues,
   };

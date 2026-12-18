@@ -1246,6 +1246,30 @@ body.boq-items-fullscreen .toast-region {
   font-size: 11px;
 }
 
+.editor-table [data-item-input][data-field="sku"]:not(:focus),
+.editor-table [data-item-input][data-field="item"]:not(:focus),
+.editor-table [data-item-input][data-field="category"]:not(:focus) {
+  text-overflow: ellipsis;
+}
+
+.editor-cell-tooltip {
+  position: fixed;
+  z-index: 90;
+  max-width: min(420px, calc(100vw - 20px));
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: fade-in 120ms ease;
+}
+
 .editor-table .icon-button {
   width: 26px;
   height: 26px;
