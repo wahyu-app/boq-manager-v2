@@ -414,6 +414,16 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
   );
   assertIncludes(
     componentsCss,
+    ".boq-items-panel.is-fullscreen .editor-table tbody tr:last-child td {\n  border-bottom: 1px solid var(--color-border);\n}",
+    "fullscreen BOQ Items table must retain a bottom divider line on its last row",
+  );
+  assertIncludes(
+    componentsCss,
+    ".data-table tbody tr:last-child td {\n  border-bottom: 0;\n}",
+    "normal register and non-fullscreen tables must keep their borderless last row",
+  );
+  assertIncludes(
+    componentsCss,
     "body.boq-items-fullscreen .editor-summary {\n  position: fixed;\n  z-index: 65;\n  top: auto;\n  right: var(--editor-fullscreen-inset);\n  bottom: var(--editor-fullscreen-inset);\n  left: var(--editor-fullscreen-inset);",
     "Financial Summary must render as a separate fixed card at the bottom of fullscreen",
   );

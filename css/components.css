@@ -536,6 +536,10 @@ body.boq-items-fullscreen .editor-page-header {
   max-height: none;
 }
 
+.boq-items-panel.is-fullscreen .editor-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--color-border);
+}
+
 .boq-items-panel.is-fullscreen > [data-items-empty] {
   flex: 1 1 auto;
 }
