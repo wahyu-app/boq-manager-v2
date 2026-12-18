@@ -43,8 +43,7 @@ function createFullscreenHarness({ width = 1440 } = {}) {
   const panelClasses = new Set();
   const bodyClasses = new Set();
   const toggleAttrs = new Map();
-  const fullscreenExitButton = { hidden: true };
-  const fullscreenCloseDivider = { hidden: true };
+  const fullscreenBackButton = { hidden: true };
   const fullscreenToggle = {
     setAttribute: (name, value) => toggleAttrs.set(name, value),
     focus: () => {
@@ -72,8 +71,7 @@ function createFullscreenHarness({ width = 1440 } = {}) {
     "document",
     "itemsPanel",
     "fullscreenToggle",
-    "fullscreenExitButton",
-    "fullscreenCloseDivider",
+    "fullscreenBackButton",
     "closeEditorMenus",
     "updateStickyColumnsState",
     "requestAnimationFrame",
@@ -88,8 +86,7 @@ function createFullscreenHarness({ width = 1440 } = {}) {
     document,
     itemsPanel,
     fullscreenToggle,
-    fullscreenExitButton,
-    fullscreenCloseDivider,
+    fullscreenBackButton,
     () => {
       closedMenus += 1;
     },
@@ -104,8 +101,7 @@ function createFullscreenHarness({ width = 1440 } = {}) {
     panelClasses,
     bodyClasses,
     toggleAttrs,
-    fullscreenExitButton,
-    fullscreenCloseDivider,
+    fullscreenBackButton,
     dispatchedEvents,
     getStickyCalls: () => stickyCalls,
     getClosedMenus: () => closedMenus,
@@ -113,7 +109,7 @@ function createFullscreenHarness({ width = 1440 } = {}) {
   };
 }
 
-Deno.test("toggles BOQ Items fullscreen state, header close control, layout event, and focus cleanly", () => {
+Deno.test("toggles BOQ Items fullscreen state, header Back kicker, layout event, and focus cleanly", () => {
   const harness = createFullscreenHarness({ width: 1440 });
   harness.setItemsFullscreen(true);
   equal(harness.isFullscreen(), true, "enters fullscreen on desktop");
@@ -124,8 +120,7 @@ Deno.test("toggles BOQ Items fullscreen state, header close control, layout even
     "locks background page scroll",
   );
   equal(harness.toggleAttrs.get("aria-pressed"), "true", "button reports active");
-  equal(harness.fullscreenExitButton.hidden, false, "reveals header close button");
-  equal(harness.fullscreenCloseDivider.hidden, false, "reveals header close divider");
+  equal(harness.fullscreenBackButton.hidden, false, "reveals header Back kicker");
   equal(harness.dispatchedEvents.at(-1)?.type, "boq:fullscreen-changed", "notifies editor layout");
   equal(harness.dispatchedEvents.at(-1)?.detail?.active, true, "reports active state");
   equal(harness.getClosedMenus(), 1, "closes open menus on enter");
@@ -140,8 +135,7 @@ Deno.test("toggles BOQ Items fullscreen state, header close control, layout even
     "unlocks background page scroll",
   );
   equal(harness.toggleAttrs.get("aria-pressed"), "false", "button reports inactive");
-  equal(harness.fullscreenExitButton.hidden, true, "hides header close button");
-  equal(harness.fullscreenCloseDivider.hidden, true, "hides header close divider");
+  equal(harness.fullscreenBackButton.hidden, true, "hides header Back kicker");
   equal(harness.dispatchedEvents.at(-1)?.detail?.active, false, "reports exited state");
   equal(harness.wasToggleFocused(), true, "restores focus to toggle button");
 });
@@ -160,7 +154,7 @@ Deno.test("blocks fullscreen below the mobile breakpoint", () => {
   equal(harness.isFullscreen(), false, "auto-exits when width drops below 768px");
 });
 
-Deno.test("renders fullscreen header close control, panel enter toggle, and divided summary strip", () => {
+Deno.test("renders fullscreen Back kicker, panel enter toggle, and divided summary strip", () => {
   assertIncludes(
     editorHtml,
     "data-editor-back",
@@ -173,14 +167,21 @@ Deno.test("renders fullscreen header close control, panel enter toggle, and divi
   );
   assertIncludes(
     editorHtml,
-    "data-fullscreen-close-divider",
-    "BOQ Editor header actions must include a divider before the close button",
+    'class="link text-sm editor-fullscreen-back"\n                  type="button"\n                  data-exit-fullscreen',
+    "BOQ Editor kicker must expose a Back button for exiting fullscreen",
   );
-  assertIncludes(
-    editorHtml,
-    'class="icon-button editor-fullscreen-close"\n                type="button"\n                data-exit-fullscreen',
-    "BOQ Editor header actions must expose a borderless close button for exiting fullscreen",
-  );
+  if (
+    editorHtml.indexOf('class="link text-sm editor-fullscreen-back"') >
+      editorHtml.indexOf('class="link text-sm" href="boqs.html" data-editor-back')
+  ) {
+    throw new Error("fullscreen Back kicker must be first in the editor kicker");
+  }
+  if (
+    editorHtml.includes("data-fullscreen-close-divider") ||
+    editorHtml.includes("editor-fullscreen-close")
+  ) {
+    throw new Error("fullscreen must not render a close button or divider");
+  }
   assertIncludes(
     editorHtml,
     'class="icon-button desktop-only"\n                      type="button"\n                      data-toggle-fullscreen',
@@ -191,7 +192,7 @@ Deno.test("renders fullscreen header close control, panel enter toggle, and divi
     editorHtml.includes("data-fullscreen-exit-icon")
   ) {
     throw new Error(
-      "panel toggle must be icon-only and exit via header close button",
+      "panel toggle must be icon-only and exit via the Back kicker",
     );
   }
   if (
@@ -250,7 +251,7 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
   assertIncludes(
     componentsCss,
     "body.boq-items-fullscreen [data-editor-back],\nbody.boq-items-fullscreen [data-editor-back-separator],\nbody.boq-items-fullscreen [data-toggle-fullscreen] {\n  display: none !important;\n}",
-    "fullscreen must hide the back link, its separator, and the panel enter button",
+    "fullscreen must hide the BOQs link, its separator, and the panel enter button",
   );
   assertIncludes(
     componentsCss,
