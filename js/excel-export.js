@@ -772,7 +772,7 @@
           color: COLORS.muted,
           fill: COLORS.surface,
           size: 9,
-          vertical: "top",
+          vertical: "middle",
         },
       );
       const notesWidth = Array.from(

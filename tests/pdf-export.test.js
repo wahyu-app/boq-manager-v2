@@ -85,4 +85,14 @@ Deno.test("preserves explicit line breaks in PDF Notes / Terms", () => {
     'line ? doc.splitTextToSize(line, pageWidth - PAGE_MARGIN * 2) : [""]',
     "PDF notes must preserve blank lines",
   );
+  assertIncludes(
+    pdfScript,
+    "const notePadding = 2.5;\n    const noteBaselineOffset = notePadding + noteLineHeight * 0.75;",
+    "PDF Notes / Terms must define balanced vertical padding",
+  );
+  assertIncludes(
+    pdfScript,
+    "pageLines.length * noteLineHeight + notePadding * 2",
+    "PDF Notes / Terms height must use equal vertical padding",
+  );
 });

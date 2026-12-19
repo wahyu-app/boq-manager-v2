@@ -99,4 +99,9 @@ Deno.test("expands the customer Excel Notes / Terms row", () => {
     "sheet.getRow(rowNumber).height = wrappedRowHeight([{",
     "Notes / Terms must use adaptive row height",
   );
+  assertIncludes(
+    notesSource,
+    'vertical: "middle",',
+    "Notes / Terms cells must use middle vertical alignment",
+  );
 });

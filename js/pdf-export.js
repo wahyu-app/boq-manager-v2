@@ -450,6 +450,8 @@
       line ? doc.splitTextToSize(line, pageWidth - PAGE_MARGIN * 2) : [""]
     );
     const noteLineHeight = 3.8;
+    const notePadding = 2.5;
+    const noteBaselineOffset = notePadding + noteLineHeight * 0.75;
     let lineIndex = 0;
     if (showPricing) y += 8;
     while (lineIndex < noteLines.length) {
@@ -462,7 +464,10 @@
         lineIndex,
         lineIndex + availableLines,
       );
-      const noteBoxHeight = Math.max(12, pageLines.length * noteLineHeight + 5);
+      const noteBoxHeight = Math.max(
+        8,
+        pageLines.length * noteLineHeight + notePadding * 2,
+      );
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6.75);
       doc.setTextColor(...COLORS.muted);
@@ -480,7 +485,11 @@
       doc.setFontSize(8.25);
       doc.setTextColor(...COLORS.note);
       pageLines.forEach((line, index) =>
-        doc.text(line, PAGE_MARGIN + 2, noteBoxY + 4 + index * noteLineHeight)
+        doc.text(
+          line,
+          PAGE_MARGIN + 2,
+          noteBoxY + noteBaselineOffset + index * noteLineHeight,
+        )
       );
       lineIndex += pageLines.length;
       y = noteBoxY + noteBoxHeight;
