@@ -17,7 +17,7 @@ function equal(actual, expected, message) {
   }
 }
 
-function searchIndex() {
+function searchIndex(options = {}) {
   return window.BOQUniversalSearch.buildIndex({
     boqs: [{
       id: "boq-1",
@@ -64,6 +64,7 @@ function searchIndex() {
     formatCurrency: window.BOQUtils.formatCurrency,
     revisionLabel: (number) => `R${String(number).padStart(2, "0")}`,
     visibleRevisionLabel: window.BOQUtils.visibleRevisionLabel,
+    ...options,
   });
 }
 
@@ -133,6 +134,16 @@ Deno.test("searches BOQ values and preserves grouped result limits", () => {
     punctuation.boqs.total,
     0,
     "punctuation-only queries must not return all records",
+  );
+});
+
+Deno.test("opens BOQ search results in fullscreen when the editor is fullscreen", () => {
+  const index = searchIndex({ boqEditorFullscreen: true });
+  const result = window.BOQUniversalSearch.search(index, "Ayana", 5);
+  equal(
+    result.boqs.items[0].href,
+    "boq-editor.html?id=boq-1&fullscreen=1",
+    "fullscreen BOQ search results must preserve fullscreen mode",
   );
 });
 

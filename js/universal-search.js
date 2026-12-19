@@ -31,6 +31,9 @@
     const revisionLabel = options.revisionLabel || (() => "");
     const visibleRevisionLabel = options.visibleRevisionLabel ||
       ((value) => value);
+    const boqEditorFullscreen = options.boqEditorFullscreen ??
+      (typeof document !== "undefined" &&
+        document.body?.classList.contains("boq-items-fullscreen"));
 
     const boqs = newestFirst(collections.boqs || []).map((source) => {
       const record = registerBoqView(source);
@@ -43,6 +46,9 @@
         : visibleRevisionLabel(revisionLabel(record.displayRevisionNumber));
       const number = record.number || "Untitled BOQ";
       const value = Number(summary.totalSelling || 0);
+      const editorHref = `boq-editor.html?id=${encodeURIComponent(record.id)}${
+        boqEditorFullscreen ? "&fullscreen=1" : ""
+      }`;
       return {
         id: record.id,
         type: "boqs",
@@ -52,7 +58,7 @@
           record.customerName || "No customer",
         ].join(" · "),
         meta: record.status || "Draft",
-        href: `boq-editor.html?id=${encodeURIComponent(record.id)}`,
+        href: editorHref,
         searchText: [
           number,
           revision,
@@ -151,6 +157,9 @@
       formatCurrency: root.BOQUtils.formatCurrency,
       revisionLabel: root.BOQStore.revisionLabel,
       visibleRevisionLabel: root.BOQUtils.visibleRevisionLabel,
+      boqEditorFullscreen: document.body.classList.contains(
+        "boq-items-fullscreen",
+      ),
     });
     if (!results.hidden && input.value.trim()) renderResults();
   }
@@ -321,6 +330,7 @@
     "boq:auth-ready",
     "boq:data-changed",
     "boq:workspace-updated",
+    "boq:fullscreen-changed",
   ].forEach((eventName) => document.addEventListener(eventName, rebuildIndex));
   rebuildIndex();
 

@@ -703,6 +703,16 @@ Deno.test("keeps fullscreen ephemeral and coordinates Escape, resize, commission
     "saving a BOQ must preserve fullscreen URL state",
   );
   assertIncludes(
+    universalSearchSource,
+    'boqEditorFullscreen: document.body.classList.contains(\n        "boq-items-fullscreen",\n      ),',
+    "universal search must build BOQ links with the current fullscreen state",
+  );
+  assertIncludes(
+    universalSearchSource,
+    '"boq:fullscreen-changed",',
+    "universal search must refresh BOQ links when fullscreen changes",
+  );
+  assertIncludes(
     boqSource,
     'if (document.querySelector(".modal-backdrop:not([hidden])")) return;',
     "Escape must let open modals close before exiting fullscreen",
