@@ -73,3 +73,16 @@ Deno.test("fits long PDF Grand Total values without moving accounting columns", 
     throw new Error("the fitted size must apply equally to the Grand Total row");
   }
 });
+
+Deno.test("preserves explicit line breaks in PDF Notes / Terms", () => {
+  assertIncludes(
+    pdfScript,
+    'notes.split(/\\r?\\n/).flatMap((line) =>',
+    "PDF notes must split explicit line breaks before wrapping",
+  );
+  assertIncludes(
+    pdfScript,
+    'line ? doc.splitTextToSize(line, pageWidth - PAGE_MARGIN * 2) : [""]',
+    "PDF notes must preserve blank lines",
+  );
+});

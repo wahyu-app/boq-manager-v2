@@ -766,7 +766,7 @@
       rowNumber += 1;
       mergeValue(
         sheet,
-        `A${rowNumber}:${columnLetter(columns.length)}${rowNumber + 1}`,
+        `A${rowNumber}:${columnLetter(columns.length)}${rowNumber}`,
         data.document.notes,
         {
           color: COLORS.muted,
@@ -775,8 +775,14 @@
           vertical: "top",
         },
       );
-      sheet.getRow(rowNumber).height = 22;
-      sheet.getRow(rowNumber + 1).height = 22;
+      const notesWidth = Array.from(
+        { length: columns.length },
+        (_, index) => Number(sheet.getColumn(index + 1).width || 8.43),
+      ).reduce((total, width) => total + width, 0);
+      sheet.getRow(rowNumber).height = wrappedRowHeight([{
+        value: data.document.notes,
+        width: notesWidth,
+      }], { minimum: 22 });
       rowNumber += 1;
     }
 

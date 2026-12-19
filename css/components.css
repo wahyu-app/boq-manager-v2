@@ -419,6 +419,9 @@
 .col-3 {
   grid-column: span 3;
 }
+.col-2 {
+  grid-column: span 2;
+}
 .col-4 {
   grid-column: span 4;
 }
@@ -433,6 +436,12 @@
 }
 .col-12 {
   grid-column: 1 / -1;
+}
+
+.boq-notes-textarea {
+  min-height: var(--control-md);
+  height: var(--control-md);
+  resize: vertical;
 }
 
 .panel {
@@ -2787,6 +2796,8 @@ html.modal-scroll-locked body {
   background: #f5f7f9;
   color: #697582;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .pdf-footer {

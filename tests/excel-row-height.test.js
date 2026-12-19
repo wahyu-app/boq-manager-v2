@@ -79,3 +79,24 @@ Deno.test("applies adaptive height across Excel data sheets", () => {
     "merged category rows must expand when their label wraps",
   );
 });
+
+Deno.test("expands the customer Excel Notes / Terms row", () => {
+  const notesStart = excelScript.indexOf("if (data.document.notes)");
+  const notesEnd = excelScript.indexOf("const footerText", notesStart);
+  const notesSource = excelScript.slice(notesStart, notesEnd);
+  assertIncludes(
+    notesSource,
+    "`A${rowNumber}:${columnLetter(columns.length)}${rowNumber}`",
+    "Notes / Terms must use one merged multiline row",
+  );
+  assertIncludes(
+    notesSource,
+    "value: data.document.notes,\n        width: notesWidth,",
+    "Notes / Terms height must measure the full merged width",
+  );
+  assertIncludes(
+    notesSource,
+    "sheet.getRow(rowNumber).height = wrappedRowHeight([{",
+    "Notes / Terms must use adaptive row height",
+  );
+});

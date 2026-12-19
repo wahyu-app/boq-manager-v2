@@ -56,6 +56,24 @@ Deno.test("wires Word export across BOQ workflows", () => {
   );
 });
 
+Deno.test("preserves explicit line breaks in Word Notes / Terms", () => {
+  assertIncludes(
+    wordExportScript,
+    "function multilineTextCell(text, options = {})",
+    "Word notes must have a multiline cell renderer",
+  );
+  assertIncludes(
+    wordExportScript,
+    'String(text ?? "").split(/\\r?\\n/)',
+    "Word notes must split explicit line breaks",
+  );
+  assertIncludes(
+    wordExportScript,
+    "children: [multilineTextCell(value, {",
+    "Word Notes / Terms must use the multiline cell renderer",
+  );
+});
+
 Deno.test("offers Word PDF and primary Excel in Document Preview", () => {
   const modalStart = editorHtml.indexOf('id="pdf-modal"');
   const modalEnd = editorHtml.indexOf("</section>", modalStart);

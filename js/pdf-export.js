@@ -446,9 +446,8 @@
 
     const notes = String(data.document.notes || "").trim();
     if (!notes) return y;
-    const noteLines = doc.splitTextToSize(
-      notes,
-      pageWidth - PAGE_MARGIN * 2,
+    const noteLines = notes.split(/\r?\n/).flatMap((line) =>
+      line ? doc.splitTextToSize(line, pageWidth - PAGE_MARGIN * 2) : [""]
     );
     const noteLineHeight = 3.8;
     let lineIndex = 0;

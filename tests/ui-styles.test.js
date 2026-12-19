@@ -288,6 +288,49 @@ Deno.test("top-aligns form controls beside fields with supporting text", () => {
   );
 });
 
+Deno.test("lays out BOQ Information metadata and multiline notes cleanly", () => {
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-2"><span class="field-label"\n                      >Currency</span>',
+    "Currency must use the compact two-column field",
+  );
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-3"><span class="field-label"\n                      >Date</span>',
+    "Date must sit in the three-column metadata row",
+  );
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-3"><span class="field-label"\n                      >Valid until</span>',
+    "Valid until must sit beside Date in the metadata row",
+  );
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-12"><span\n                        class="field-label"\n                      >Notes / terms</span><textarea',
+    "Notes / terms must occupy the final full-width row",
+  );
+  assertIncludes(
+    editorHtml,
+    'class="textarea boq-notes-textarea"\n                        id="boq-notes"\n                        name="notes"\n                        rows="1"',
+    "Notes / terms must use a one-row textarea",
+  );
+  assertIncludes(
+    componentsCss,
+    ".boq-notes-textarea {\n  min-height: var(--control-md);\n  height: var(--control-md);\n  resize: vertical;\n}",
+    "BOQ notes textarea must support multiline vertical resizing",
+  );
+  assertIncludes(
+    componentsCss,
+    "  overflow-wrap: anywhere;\n  white-space: pre-wrap;",
+    "Document Preview notes must preserve line breaks and wrap long text",
+  );
+  assertIncludes(
+    responsiveCss,
+    "  .col-3,\n  .col-2,\n  .col-4,",
+    "tablet BOQ Information fields must collapse into the responsive grid",
+  );
+});
+
 Deno.test("labels the compact New BOQ action", () => {
   assertIncludes(
     navigationSource,

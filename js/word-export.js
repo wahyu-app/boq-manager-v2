@@ -130,6 +130,19 @@
     ], options);
   }
 
+  function multilineTextCell(text, options = {}) {
+    const lines = String(text ?? "").split(/\r?\n/);
+    const children = lines.map((line, index) =>
+      run(line, index ? { ...options, break: 1 } : options)
+    );
+    return cell([
+      paragraph(children, {
+        alignment: options.alignment,
+        keepNext: options.keepNext,
+      }),
+    ], options);
+  }
+
   function accountingTable(value, currency, width, settings, options = {}) {
     const formatted = window.BOQUtils.formatCurrencyParts(
       value,
@@ -696,7 +709,7 @@
         borders: noBorders(),
         rows: [
           new window.docx.TableRow({
-            children: [textCell(value, {
+            children: [multilineTextCell(value, {
               width: CONTENT_WIDTH,
               fill: COLORS.surface,
               color: COLORS.note,
