@@ -1,0 +1,23 @@
+{
+  "name": "BOQ Manager",
+  "short_name": "BOQ Manager",
+  "description": "Create and manage bills of quantities and customer quotations.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f7f9",
+  "theme_color": "#1f2a36",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
