@@ -291,8 +291,28 @@ Deno.test("top-aligns form controls beside fields with supporting text", () => {
 Deno.test("lays out BOQ Information metadata and multiline notes cleanly", () => {
   assertIncludes(
     editorHtml,
+    '<label class="field col-3"><span class="field-label"\n                      >BOQ number</span>',
+    "BOQ number must use a three-column desktop field",
+  );
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-6 field-wide-mobile"><span\n                        class="field-label"\n                      >Project</span>',
+    "Project must use the remaining six desktop columns",
+  );
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-3"><span class="field-label"\n                      >Status</span>',
+    "Status must use a three-column desktop field",
+  );
+  assertIncludes(
+    editorHtml,
+    '<label class="field col-4"><span class="field-label"\n                      >Customer</span>',
+    "Customer must use four desktop columns",
+  );
+  assertIncludes(
+    editorHtml,
     '<label class="field col-2"><span class="field-label"\n                      >Currency</span>',
-    "Currency must use the compact two-column field",
+    "Currency must use two desktop columns",
   );
   assertIncludes(
     editorHtml,
