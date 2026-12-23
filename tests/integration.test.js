@@ -103,6 +103,28 @@ Deno.test("positions row dropdowns outside short table containers", () => {
   equal(shortViewport.top, 8, "short viewport menu respects top inset");
   equal(shortViewport.left, 8, "menu stays inside left viewport edge");
   equal(shortViewport.maxHeight, 66, "short viewport menu receives a scroll limit");
+
+  const fullscreenLastRow = calculate(
+    { top: 650, right: 792, bottom: 684 },
+    { width: 184, height: 238 },
+    { width: 800, height: 900 },
+    { bottom: 720 },
+  );
+  equal(
+    fullscreenLastRow.opensUp,
+    true,
+    "fullscreen last-row menu opens above the BOQ Items panel boundary",
+  );
+  equal(
+    fullscreenLastRow.top,
+    406,
+    "fullscreen last-row menu remains inside the BOQ Items panel boundary",
+  );
+  equal(
+    fullscreenLastRow.maxHeight,
+    636,
+    "fullscreen last-row menu uses the available space inside the panel",
+  );
 });
 
 Deno.test("keeps mobile editor header menus inside the viewport", () => {

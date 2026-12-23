@@ -182,7 +182,7 @@ Deno.test("floats BOQ editor header actions inside the mobile viewport", () => {
   );
   assertIncludes(
     appSource,
-    "Number.isFinite(contentInset) ? { inset: contentInset } : {}",
+    "const placementOptions = Number.isFinite(contentInset)\n        ? { inset: contentInset }\n        : {};",
     "the measured page gutter must constrain floating menu placement",
   );
 });

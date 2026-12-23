@@ -514,6 +514,16 @@ Deno.test("layers editor header, fullscreen panel, toasts, and adaptive column w
     "resizing desktop windows must not force-close an open fullscreen navigation drawer",
   );
   assertIncludes(
+    appSource,
+    'menu.closest(\n        ".boq-items-panel.is-fullscreen",\n      )',
+    "fullscreen row menus must detect the BOQ Items panel boundary",
+  );
+  assertIncludes(
+    appSource,
+    "if (Number.isFinite(panelBottom)) placementOptions.bottom = panelBottom;",
+    "fullscreen row menus must stay within the BOQ Items panel",
+  );
+  assertIncludes(
     universalSearchSource,
     "function closeNavigationDrawer() {",
     "opening universal search via Cmd/Ctrl+K must close an open fullscreen navigation drawer",

@@ -371,6 +371,10 @@
     const inset = Math.max(0, Number(options.inset ?? 8));
     const viewportWidth = Math.max(0, Number(viewport?.width || 0));
     const viewportHeight = Math.max(0, Number(viewport?.height || 0));
+    const bottomBoundary = Number(options.bottom);
+    const effectiveViewportHeight = Number.isFinite(bottomBoundary)
+      ? Math.min(viewportHeight, Math.max(0, bottomBoundary))
+      : viewportHeight;
     const menuWidth = Math.min(
       Math.max(0, Number(menuSize?.width || 0)),
       Math.max(0, viewportWidth - inset * 2),
@@ -378,7 +382,7 @@
     const menuHeight = Math.max(0, Number(menuSize?.height || 0));
     const spaceBelow = Math.max(
       0,
-      viewportHeight - inset - Number(triggerRect?.bottom || 0) - gap,
+      effectiveViewportHeight - inset - Number(triggerRect?.bottom || 0) - gap,
     );
     const spaceAbove = Math.max(
       0,

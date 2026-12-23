@@ -119,11 +119,19 @@
           window.getComputedStyle(mainContent).paddingInlineStart,
         )
         : NaN;
+      const fullscreenItemsPanel = menu.closest(
+        ".boq-items-panel.is-fullscreen",
+      );
+      const panelBottom = fullscreenItemsPanel?.getBoundingClientRect().bottom;
+      const placementOptions = Number.isFinite(contentInset)
+        ? { inset: contentInset }
+        : {};
+      if (Number.isFinite(panelBottom)) placementOptions.bottom = panelBottom;
       const placement = window.BOQUtils.calculateFloatingMenuPlacement(
         triggerRect,
         { width: menuRect.width, height: menuRect.height },
         { width: window.innerWidth, height: window.innerHeight },
-        Number.isFinite(contentInset) ? { inset: contentInset } : {},
+        placementOptions,
       );
       menu.classList.toggle("dropdown-menu-up", placement.opensUp);
       menu.style.top = `${placement.top}px`;
