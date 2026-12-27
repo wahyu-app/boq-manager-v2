@@ -264,11 +264,26 @@
           noResults.hidden = visibleCount > 0 || rows.length === 0 ||
             !hasCriteria;
         }
+        const visibleStatuses = { draft: 0, issued: 0, won: 0 };
+        rows.forEach((row) => {
+          if (row.hidden || !Object.hasOwn(visibleStatuses, row.dataset.status)) {
+            return;
+          }
+          visibleStatuses[row.dataset.status] += 1;
+        });
         scope.querySelector("[data-result-count]")?.replaceChildren(
           document.createTextNode(
             `${visibleCount} result${visibleCount === 1 ? "" : "s"}`,
           ),
         );
+        Object.entries(visibleStatuses).forEach(([status, count]) => {
+          scope.querySelector(`[data-status-count="${status}"]`)
+            ?.replaceChildren(
+              document.createTextNode(
+                `${count} ${status}${status === "won" || count === 1 ? "" : "s"}`,
+              ),
+            );
+        });
       };
 
       search?.addEventListener("input", window.BOQUtils.debounce(() => {

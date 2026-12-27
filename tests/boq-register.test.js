@@ -64,6 +64,28 @@ Deno.test("filters the BOQ Register by customer", () => {
     'placeholder="Search BOQ, project, customer, PO, or value"',
     "BOQ search must communicate that values are searchable",
   );
+  ["draft", "issued", "won"].forEach((status) =>
+    assertIncludes(
+      registerHtml,
+      `data-status-count="${status}"`,
+      `BOQ Register must expose the ${status} count`,
+    )
+  );
+  assertIncludes(
+    appScript,
+    "const visibleStatuses = { draft: 0, issued: 0, won: 0 };",
+    "BOQ Register status counts must start from the visible result set",
+  );
+  assertIncludes(
+    appScript,
+    "if (row.hidden || !Object.hasOwn(visibleStatuses, row.dataset.status))",
+    "BOQ Register status counts must follow active search and filters",
+  );
+  assertIncludes(
+    appScript,
+    'scope.querySelector(`[data-status-count="${status}"]`)',
+    "BOQ Register status counts must update with the result count",
+  );
   assertIncludes(
     recordsScript,
     'data-customer-po="${escapeHtml(record.customerPoNumber || "")}"',
